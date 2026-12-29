@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { X, Compass, MapPin, Sparkles, GitFork, Volume2, Wrench, Clock } from 'lucide-react';
 import type { SpeciesRecord } from '../types/species';
 import { getClassPalette } from '../utils/classColors';
@@ -303,13 +304,22 @@ export function SpeciesModal({
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={handleClose}
-              className="px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors cursor-pointer"
-            >
-              Done
-            </button>
+            <div className="flex items-center gap-2">
+              <Link
+                to={`/animals/${species.id}`}
+                onClick={handleClose}
+                className="px-4 py-2.5 min-h-[44px] inline-flex items-center rounded-xl border border-[#CFE0C3] bg-[#F0FDF4] text-[#15803D] text-sm font-semibold hover:bg-[#DCFCE7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors whitespace-nowrap"
+              >
+                Full profile →
+              </Link>
+              <button
+                type="button"
+                onClick={handleClose}
+                className="px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
           </div>
         </div>
       </div>

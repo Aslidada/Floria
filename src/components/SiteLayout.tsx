@@ -1,0 +1,312 @@
+import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Leaf, Menu, X, ArrowRight } from 'lucide-react';
+
+interface SiteLayoutProps {
+  children: ReactNode;
+}
+
+export function SiteLayout({ children }: SiteLayoutProps) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [scrolled, setScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Close mobile menu and scroll appropriately on route change
+  useEffect(() => {
+    setMobileMenuOpen(false);
+    if (location.hash) {
+      const targetId = location.hash.replace('#', '');
+      const timer = window.setTimeout(() => {
+        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
+      }, 60);
+      return () => window.clearTimeout(timer);
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [location.pathname, location.hash]);
+
+  // Close mobile drawer on Escape
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileMenuOpen]);
+
+  const handleSectionLink = (sectionId: string) => {
+    setMobileMenuOpen(false);
+    if (location.pathname === '/') {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
+    } else {
+      navigate(`/#${sectionId}`);
+    }
+  };
+
+  const isTreeActive = location.pathname.startsWith('/tree');
+  const isLabActive = location.pathname.startsWith('/lab');
+  const isAnimalsActive = location.pathname.startsWith('/animals');
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#FFFDF7] text-[#172B24]">
+      {/* Skip to content link for keyboard users */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-xl focus:bg-[#15803D] focus:text-white focus:font-semibold focus:shadow-lg"
+      >
+        Skip to content
+      </a>
+
+      {/* Thin top progress bar animating subtly on route changes */}
+      <div className="fixed top-0 left-0 right-0 z-50 h-0.5 pointer-events-none overflow-hidden">
+        <div
+          key={`${location.pathname}${location.search}`}
+          className="h-full w-full bg-[#16A34A] origin-left animate-route-progress"
+        />
+      </div>
+
+      {/* Sticky 3-Zone Top Header */}
+      <header
+        className={`sticky top-0 z-40 bg-[#FFFDF7]/95 backdrop-blur-md transition-[border-color,box-shadow] duration-200 ${
+          scrolled
+            ? 'border-b border-[#EBE4D1] shadow-[0_2px_12px_rgba(23,43,36,0.05)]'
+            : 'border-b border-transparent'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-[72px] flex items-center justify-between gap-6 lg:gap-8">
+          {/* Zone 1: Single-line Brand Wordmark */}
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] focus-visible:ring-offset-2 rounded-xl"
+          >
+            <span
+              className="w-9 h-9 rounded-2xl bg-[#16A34A] text-white flex items-center justify-center shrink-0 shadow-xs"
+              aria-hidden="true"
+            >
+              <Leaf className="w-5 h-5" />
+            </span>
+            <span className="font-display text-lg sm:text-xl font-bold tracking-tight text-[#172B24]">
+              Taxonomy Explorer
+            </span>
+          </Link>
+
+          {/* Zone 2: Clean single-line text nav links (Desktop) */}
+          <nav
+            aria-label="Primary navigation"
+            className="hidden lg:flex items-center gap-6 text-sm font-medium text-[#3B5248]"
+          >
+            <button
+              type="button"
+              onClick={() => handleSectionLink('ladder')}
+              className="hover:text-[#15803D] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] rounded-md px-1 py-1"
+            >
+              The ladder
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSectionLink('clues')}
+              className="hover:text-[#15803D] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] rounded-md px-1 py-1"
+            >
+              Clues
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSectionLink('cousins')}
+              className="hover:text-[#15803D] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] rounded-md px-1 py-1"
+            >
+              Cousins
+            </button>
+            <Link
+              to="/tree"
+              className={`transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] rounded-md px-1 py-1 ${
+                isTreeActive
+                  ? 'text-[#15803D] font-semibold underline decoration-[#16A34A] decoration-2 underline-offset-8'
+                  : 'hover:text-[#15803D]'
+              }`}
+            >
+              Tree of life
+            </Link>
+            <Link
+              to="/lab"
+              className={`transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] rounded-md px-1 py-1 ${
+                isLabActive
+                  ? 'text-[#15803D] font-semibold underline decoration-[#16A34A] decoration-2 underline-offset-8'
+                  : 'hover:text-[#15803D]'
+              }`}
+            >
+              Discovery lab
+            </Link>
+          </nav>
+
+          {/* Zone 3: Primary Explore Action + Mobile Hamburger */}
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              to="/animals"
+              className={`inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 h-10 sm:h-11 rounded-2xl text-sm font-semibold whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] focus-visible:ring-offset-2 ${
+                isAnimalsActive
+                  ? 'bg-[#14532D] text-white'
+                  : 'bg-[#15803D] text-white hover:bg-[#166534]'
+              }`}
+            >
+              <span>Explore</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
+              aria-expanded={mobileMenuOpen}
+              className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-2xl border border-[#E5DEC9] bg-white text-[#172B24] hover:bg-[#F5F1E3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] cursor-pointer"
+            >
+              <Menu className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Mobile Side Sheet Drawer */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex justify-end bg-[#0F2933]/40 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Site navigation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileMenuOpen(false);
+          }}
+        >
+          <div className="w-72 max-w-[85vw] h-full bg-[#FFFDF7] border-l border-[#EBE4D1] shadow-2xl p-5 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between pb-4 border-b border-[#EBE4D1]">
+                <span className="font-display font-bold text-lg text-[#172B24]">
+                  Taxonomy Explorer
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Close navigation menu"
+                  className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-[#E5DEC9] bg-white text-[#172B24] cursor-pointer"
+                >
+                  <X className="w-5 h-5" aria-hidden="true" />
+                </button>
+              </div>
+
+              <nav className="mt-4 flex flex-col gap-1" aria-label="Mobile menu">
+                <Link
+                  to="/"
+                  className="px-3 py-3 rounded-2xl text-base font-medium text-[#172B24] hover:bg-[#F3EFE0]"
+                >
+                  Home
+                </Link>
+                <Link
+                  to="/animals"
+                  className="px-3 py-3 rounded-2xl text-base font-semibold text-[#15803D] bg-[#ECFDF3]"
+                >
+                  Explore 300 animals
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => handleSectionLink('ladder')}
+                  className="text-left px-3 py-3 rounded-2xl text-base font-medium text-[#172B24] hover:bg-[#F3EFE0] cursor-pointer"
+                >
+                  The ladder
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSectionLink('clues')}
+                  className="text-left px-3 py-3 rounded-2xl text-base font-medium text-[#172B24] hover:bg-[#F3EFE0] cursor-pointer"
+                >
+                  Signature clues
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSectionLink('cousins')}
+                  className="text-left px-3 py-3 rounded-2xl text-base font-medium text-[#172B24] hover:bg-[#F3EFE0] cursor-pointer"
+                >
+                  Surprising cousins
+                </button>
+                <div className="my-2 border-t border-[#EBE4D1]" />
+                <Link
+                  to="/tree"
+                  className="px-3 py-3 rounded-2xl text-base font-medium text-[#172B24] hover:bg-[#F3EFE0]"
+                >
+                  Tree of life
+                </Link>
+                <Link
+                  to="/tree?mode=build"
+                  className="px-3 py-3 rounded-2xl text-base font-medium text-[#172B24] hover:bg-[#F3EFE0]"
+                >
+                  Build the branch game
+                </Link>
+                <Link
+                  to="/lab"
+                  className="px-3 py-3 rounded-2xl text-base font-medium text-[#172B24] hover:bg-[#F3EFE0]"
+                >
+                  Discovery lab
+                </Link>
+              </nav>
+            </div>
+
+            <Link
+              to="/animals"
+              className="inline-flex items-center justify-center gap-2 w-full h-12 rounded-2xl bg-[#15803D] text-white font-semibold text-sm hover:bg-[#166534]"
+            >
+              <span>Browse Field Guide</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div id="main-content" className="flex-1 flex flex-col">
+        {children}
+      </div>
+
+      {/* Quiet Sunny Storybook Footer */}
+      <footer className="border-t border-[#EBE4D1] bg-[#FAF6EA]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+          <div className="space-y-1.5">
+            <Link to="/" className="inline-flex items-center gap-2.5">
+              <span
+                className="w-8 h-8 rounded-xl bg-[#16A34A] text-white flex items-center justify-center shrink-0"
+                aria-hidden="true"
+              >
+                <Leaf className="w-4 h-4" />
+              </span>
+              <span className="font-display font-bold text-base text-[#172B24]">
+                Taxonomy Explorer
+              </span>
+            </Link>
+            <p className="text-sm text-[#4B6359]">Animal family trees · Open-licensed wildlife photography</p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-[#3B5248]">
+            <Link to="/animals" className="hover:text-[#15803D] transition-colors">
+              Field guide
+            </Link>
+            <Link to="/tree" className="hover:text-[#15803D] transition-colors">
+              Tree of life
+            </Link>
+            <Link to="/tree?mode=build" className="hover:text-[#15803D] transition-colors">
+              Build game
+            </Link>
+            <Link to="/lab" className="hover:text-[#15803D] transition-colors">
+              Discovery lab
+            </Link>
+            <span className="text-[#6B8076]">© {new Date().getFullYear()} Taxonomy Explorer</span>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Compass, Puzzle, FlaskConical, RefreshCw, AlertCircle, Leaf } from 'lucide-react';
+import { Link, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom';
+import { Compass, Puzzle, RefreshCw, AlertCircle, Leaf } from 'lucide-react';
 import type { SpeciesRecord } from './types/species';
 import {
   buildTaxonomyTree,
   computePathComparison,
+  findNodeById,
   getAllExpandableNodeIds,
   getInitialExpandedIds,
   ROOT_ID,
@@ -18,16 +20,278 @@ import { computeTraitHighlight } from './utils/traitExplorer';
 import type { TraitLensId } from './utils/traitExplorer';
 import { computeTimeMachineHighlight } from './utils/scienceEngine';
 import { stopSpeaking } from './utils/soundAndSpeech';
+import { SiteLayout } from './components/SiteLayout';
 import { ExploreView } from './components/ExploreView';
 import { BuildView } from './components/BuildView';
 import { DiscoveryLabView } from './components/DiscoveryLabView';
 import { SpeciesModal } from './components/SpeciesModal';
 import type { TreeOrientation } from './components/TreeCanvas';
+import { LandingPage } from './pages/LandingPage';
+import { FieldGuidePage } from './pages/FieldGuidePage';
+import { AnimalDetailPage } from './pages/AnimalDetailPage';
 
-type AppTab = 'explore' | 'build' | 'lab';
+type TreeModeTab = 'explore' | 'build';
+
+interface TreeWorkspaceProps {
+  speciesList: SpeciesRecord[];
+  stageCatalog: StageCatalogMap;
+  loadState: 'loading' | 'ready' | 'error';
+  errorMessage: string;
+  onRetry: () => void;
+  orientation: TreeOrientation;
+  onOrientationChange: (next: TreeOrientation) => void;
+  animationSpeed: AnimationSpeed;
+  onAnimationSpeedChange: (speed: AnimationSpeed) => void;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
+  voiceEnabled: boolean;
+  onToggleVoice: () => void;
+  exploreTreeRoot: ReturnType<typeof buildTaxonomyTree>;
+  exploreExpandedIds: Set<string>;
+  onToggleExploreNode: (nodeId: string) => void;
+  onExpandAllExplore: () => void;
+  onCollapseAllExplore: () => void;
+  onResetExplore: () => void;
+  exploreZoom: number;
+  onExploreZoomChange: (z: number) => void;
+  exploreAnimTrigger: number;
+  firstAnimalId: string;
+  secondAnimalId: string;
+  onFirstAnimalChange: (id: string) => void;
+  onSecondAnimalChange: (id: string) => void;
+  comparison: PathComparisonResult | null;
+  showFullComparisonTree: boolean;
+  onToggleFullComparisonTree: () => void;
+  onHighlightPath: () => void;
+  onQuickComparePair: (firstId: string, secondId: string) => void;
+  onFocusSingleSpecies: (speciesId: string) => void;
+  onClearComparison: () => void;
+  activeTraitLens: TraitLensId;
+  traitHighlight: ReturnType<typeof computeTraitHighlight>;
+  onSelectTraitLens: (lens: TraitLensId) => void;
+  timeMachineMya: number;
+  timeMachineOpen: boolean;
+  timeMachineHighlight: ReturnType<typeof computeTimeMachineHighlight>;
+  onSelectTimeMachineMya: (mya: number) => void;
+  onToggleTimeMachine: () => void;
+  onOpenSpecies: (species: SpeciesRecord) => void;
+}
+
+function TreeWorkspacePage(props: TreeWorkspaceProps) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const modeParam = searchParams.get('mode');
+  const compareParam = searchParams.get('compare');
+  const focusParam = searchParams.get('focus');
+
+  const activeMode: TreeModeTab = modeParam === 'build' ? 'build' : 'explore';
+
+  // React to deep links like /tree?compare=hippopotamus,orca or /tree?focus=red-panda
+  useEffect(() => {
+    if (props.loadState !== 'ready' || props.speciesList.length === 0) return;
+
+    if (compareParam) {
+      const [idA, idB] = compareParam.split(',').map((s) => s.trim());
+      if (idA && idB) {
+        props.onQuickComparePair(idA, idB);
+        const next = new URLSearchParams(searchParams);
+        next.delete('compare');
+        setSearchParams(next, { replace: true });
+      }
+      return;
+    }
+
+    if (focusParam) {
+      props.onFocusSingleSpecies(focusParam.trim());
+      const next = new URLSearchParams(searchParams);
+      next.delete('focus');
+      setSearchParams(next, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.loadState, props.speciesList.length, compareParam, focusParam]);
+
+  const handleSwitchMode = (nextMode: TreeModeTab) => {
+    stopSpeaking();
+    const next = new URLSearchParams(searchParams);
+    if (nextMode === 'build') {
+      next.set('mode', 'build');
+    } else {
+      next.delete('mode');
+    }
+    setSearchParams(next, { replace: true });
+  };
+
+  return (
+    <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+      {/* Workspace Header & Mode Switcher */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <p className="text-sm font-semibold text-[#15803D]">Interactive workspace</p>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#172B24] mt-0.5">
+            {activeMode === 'build' ? 'Build the Branch Game' : 'Interactive Tree of Life'}
+          </h1>
+          <p className="text-sm text-[#4B6359] mt-1">
+            {props.loadState === 'ready' ? (
+              <>
+                Grown from all{' '}
+                <strong className="font-semibold text-[#15803D] tabular-nums">
+                  {props.speciesList.length}
+                </strong>{' '}
+                animals in our guide — explore branches, compare cousins, or play the placement
+                game.
+              </>
+            ) : (
+              'Growing the tree of life from our animal collection…'
+            )}
+          </p>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="Tree modes"
+          className="inline-flex items-center p-1 rounded-2xl bg-[#F3EFE0] border border-[#E5DEC9] self-start sm:self-auto gap-1 shrink-0"
+        >
+          <button
+            type="button"
+            role="tab"
+            id="tab-explore"
+            aria-selected={activeMode === 'explore'}
+            aria-controls="panel-explore"
+            onClick={() => handleSwitchMode('explore')}
+            className={`inline-flex items-center gap-2 px-4 h-10 rounded-xl text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] ${
+              activeMode === 'explore'
+                ? 'bg-white text-[#14532D] shadow-xs'
+                : 'text-[#4B6359] hover:text-[#172B24]'
+            }`}
+          >
+            <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Explore the tree</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            id="tab-build"
+            aria-selected={activeMode === 'build'}
+            aria-controls="panel-build"
+            onClick={() => handleSwitchMode('build')}
+            className={`inline-flex items-center gap-2 px-4 h-10 rounded-xl text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] ${
+              activeMode === 'build'
+                ? 'bg-white text-[#14532D] shadow-xs'
+                : 'text-[#4B6359] hover:text-[#172B24]'
+            }`}
+          >
+            <Puzzle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Build the branch</span>
+          </button>
+        </div>
+      </div>
+
+      {props.loadState === 'loading' && (
+        <div
+          className="rounded-3xl bg-white border border-[#E6DFC8] p-10 text-center space-y-4"
+          aria-busy="true"
+          role="status"
+        >
+          <div className="w-12 h-12 rounded-2xl bg-[#ECFDF3] text-[#15803D] mx-auto flex items-center justify-center animate-pulse">
+            <Leaf className="w-6 h-6" aria-hidden="true" />
+          </div>
+          <p className="font-display text-xl text-[#172B24]">Gathering all 300 animals…</p>
+        </div>
+      )}
+
+      {props.loadState === 'error' && (
+        <div
+          role="alert"
+          className="rounded-3xl bg-white border border-rose-200 p-8 max-w-xl mx-auto text-center space-y-4"
+        >
+          <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-700 mx-auto flex items-center justify-center">
+            <AlertCircle className="w-6 h-6" aria-hidden="true" />
+          </div>
+          <h2 className="font-display text-2xl font-bold text-[#172B24]">
+            Couldn&apos;t load the animal tree
+          </h2>
+          <p className="text-sm text-[#4B6359]">{props.errorMessage}</p>
+          <button
+            type="button"
+            onClick={props.onRetry}
+            className="inline-flex items-center gap-2 px-5 h-11 rounded-2xl bg-[#15803D] text-white text-sm font-semibold hover:bg-[#166534] cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" aria-hidden="true" />
+            <span>Try again</span>
+          </button>
+        </div>
+      )}
+
+      {props.loadState === 'ready' && props.speciesList.length > 0 && (
+        <>
+          {activeMode === 'explore' ? (
+            <div id="panel-explore" role="tabpanel" aria-labelledby="tab-explore">
+              <ExploreView
+                speciesList={props.speciesList}
+                treeRoot={props.exploreTreeRoot}
+                stageCatalog={props.stageCatalog}
+                orientation={props.orientation}
+                onOrientationChange={props.onOrientationChange}
+                expandedIds={props.exploreExpandedIds}
+                onToggleNode={props.onToggleExploreNode}
+                onExpandAll={props.onExpandAllExplore}
+                onCollapseAll={props.onCollapseAllExplore}
+                onResetTree={props.onResetExplore}
+                zoom={props.exploreZoom}
+                onZoomChange={props.onExploreZoomChange}
+                animationSpeed={props.animationSpeed}
+                onAnimationSpeedChange={props.onAnimationSpeedChange}
+                animateTrigger={props.exploreAnimTrigger}
+                firstAnimalId={props.firstAnimalId}
+                secondAnimalId={props.secondAnimalId}
+                onFirstAnimalChange={props.onFirstAnimalChange}
+                onSecondAnimalChange={props.onSecondAnimalChange}
+                comparison={props.comparison}
+                showFullComparisonTree={props.showFullComparisonTree}
+                onToggleFullComparisonTree={props.onToggleFullComparisonTree}
+                onHighlightPath={props.onHighlightPath}
+                onQuickComparePair={props.onQuickComparePair}
+                onClearComparison={props.onClearComparison}
+                activeTraitLens={props.activeTraitLens}
+                traitHighlight={props.traitHighlight}
+                onSelectTraitLens={props.onSelectTraitLens}
+                timeMachineMya={props.timeMachineMya}
+                timeMachineOpen={props.timeMachineOpen}
+                timeMachineHighlight={props.timeMachineHighlight}
+                onSelectTimeMachineMya={props.onSelectTimeMachineMya}
+                onToggleTimeMachine={props.onToggleTimeMachine}
+                soundEnabled={props.soundEnabled}
+                onToggleSound={props.onToggleSound}
+                voiceEnabled={props.voiceEnabled}
+                onToggleVoice={props.onToggleVoice}
+                onOpenSpecies={props.onOpenSpecies}
+              />
+            </div>
+          ) : (
+            <div id="panel-build" role="tabpanel" aria-labelledby="tab-build">
+              <BuildView
+                allSpecies={props.speciesList}
+                stageCatalog={props.stageCatalog}
+                orientation={props.orientation}
+                onOrientationChange={props.onOrientationChange}
+                animationSpeed={props.animationSpeed}
+                onAnimationSpeedChange={props.onAnimationSpeedChange}
+                soundEnabled={props.soundEnabled}
+                onToggleSound={props.onToggleSound}
+                voiceEnabled={props.voiceEnabled}
+                onToggleVoice={props.onToggleVoice}
+                onOpenSpecies={props.onOpenSpecies}
+              />
+            </div>
+          )}
+        </>
+      )}
+    </main>
+  );
+}
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<AppTab>('explore');
+  const navigate = useNavigate();
   const [orientation, setOrientation] = useState<TreeOrientation>('horizontal');
   const [animationSpeed, setAnimationSpeed] = useState<AnimationSpeed>(1);
   const [speciesList, setSpeciesList] = useState<SpeciesRecord[]>([]);
@@ -53,7 +317,7 @@ export default function App() {
   const [timeMachineMya, setTimeMachineMya] = useState(0);
   const [timeMachineOpen, setTimeMachineOpen] = useState(false);
 
-  // Shared modal state
+  // Shared modal state (used when tapping leaf species inside Tree / Build / Lab)
   const [activeSpeciesModal, setActiveSpeciesModal] = useState<SpeciesRecord | null>(null);
 
   const loadSpecies = useCallback(async () => {
@@ -120,17 +384,10 @@ export default function App() {
 
   const handleToggleVoice = useCallback(() => {
     setVoiceEnabled((prev) => {
-      if (prev) {
-        stopSpeaking();
-      }
+      if (prev) stopSpeaking();
       return !prev;
     });
   }, []);
-
-  const handleTabChange = (nextTab: AppTab) => {
-    stopSpeaking();
-    setActiveTab(nextTab);
-  };
 
   const handleToggleExploreNode = (nodeId: string) => {
     setExploreExpandedIds((prev) => {
@@ -245,15 +502,28 @@ export default function App() {
     [runHighlightPath],
   );
 
+  const handleFocusSingleSpecies = useCallback(
+    (speciesId: string) => {
+      const leafNode = findNodeById(exploreTreeRoot, `species:${speciesId}`);
+      if (!leafNode) return;
+      setActiveTraitLens('all');
+      setTimeMachineMya(0);
+      setComparison(null);
+      setShowFullComparisonTree(false);
+      setFirstAnimalId(speciesId);
+      setSecondAnimalId('');
+      setExploreExpandedIds(new Set(leafNode.pathIds));
+      setExploreAnimTrigger((c) => c + 1);
+    },
+    [exploreTreeRoot],
+  );
+
   const handleCompareFromLab = useCallback(
     (firstId: string, secondId: string) => {
       stopSpeaking();
-      setActiveTab('explore');
-      setFirstAnimalId(firstId);
-      setSecondAnimalId(secondId);
-      runHighlightPath(firstId, secondId);
+      navigate(`/tree?compare=${encodeURIComponent(firstId)},${encodeURIComponent(secondId)}`);
     },
-    [runHighlightPath],
+    [navigate],
   );
 
   const handleClearComparison = () => {
@@ -270,7 +540,7 @@ export default function App() {
     setActiveTraitLens('all');
     setTimeMachineMya(0);
     setActiveSpeciesModal(null);
-    setActiveTab('explore');
+    navigate('/tree');
   };
 
   const handleFinishPathFromModal = (species: SpeciesRecord) => {
@@ -278,243 +548,170 @@ export default function App() {
       handleStartPathFromModal(species);
       return;
     }
-    setSecondAnimalId(species.id);
+    const startId = firstAnimalId;
     setActiveSpeciesModal(null);
-    setActiveTab('explore');
-    runHighlightPath(firstAnimalId, species.id);
+    navigate(`/tree?compare=${encodeURIComponent(startId)},${encodeURIComponent(species.id)}`);
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-[#F5FAF7] via-[#F7F9FB] to-[#F3F7F5] text-slate-900">
-      {/* Top Header */}
-      <header className="bg-white/90 backdrop-blur-md border-b border-slate-200/80 sm:sticky sm:top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span
-              className="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-600 to-emerald-700 text-white flex items-center justify-center shrink-0 shadow-xs"
-              aria-hidden="true"
-            >
-              <Leaf className="w-5 h-5" />
-            </span>
-            <h1 className="font-display text-lg sm:text-xl font-semibold tracking-tight text-slate-900 truncate">
-              Tree of Life Explorer and Builder
-            </h1>
-          </div>
+    <SiteLayout>
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <LandingPage
+              speciesList={speciesList}
+              loadState={loadState}
+              onRetry={loadSpecies}
+            />
+          }
+        />
 
-          <nav
-            role="tablist"
-            aria-label="Learning modes"
-            className="inline-flex flex-wrap items-center p-1 rounded-2xl bg-slate-100/90 border border-slate-200/70 self-start sm:self-auto gap-0.5"
-          >
-            <button
-              type="button"
-              role="tab"
-              id="tab-explore"
-              aria-selected={activeTab === 'explore'}
-              aria-controls="panel-explore"
-              onClick={() => handleTabChange('explore')}
-              className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[42px] rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
-                activeTab === 'explore'
-                  ? 'bg-white text-teal-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Explore the tree</span>
-            </button>
+        <Route
+          path="/animals"
+          element={
+            <FieldGuidePage
+              speciesList={speciesList}
+              loadState={loadState}
+              errorMessage={errorMessage}
+              onRetry={loadSpecies}
+            />
+          }
+        />
 
-            <button
-              type="button"
-              role="tab"
-              id="tab-build"
-              aria-selected={activeTab === 'build'}
-              aria-controls="panel-build"
-              onClick={() => handleTabChange('build')}
-              className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[42px] rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
-                activeTab === 'build'
-                  ? 'bg-white text-teal-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Puzzle className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Build the branch</span>
-            </button>
+        <Route
+          path="/animals/:slug"
+          element={
+            <AnimalDetailPage
+              speciesList={speciesList}
+              loadState={loadState}
+              errorMessage={errorMessage}
+              onRetry={loadSpecies}
+            />
+          }
+        />
 
-            <button
-              type="button"
-              role="tab"
-              id="tab-lab"
-              data-testid="tab-discovery-lab"
-              aria-selected={activeTab === 'lab'}
-              aria-controls="panel-lab"
-              onClick={() => handleTabChange('lab')}
-              className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[42px] rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
-                activeTab === 'lab'
-                  ? 'bg-white text-teal-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <FlaskConical className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Discovery Lab</span>
-            </button>
-          </nav>
-        </div>
-      </header>
+        <Route
+          path="/tree"
+          element={
+            <TreeWorkspacePage
+              speciesList={speciesList}
+              stageCatalog={stageCatalog}
+              loadState={loadState}
+              errorMessage={errorMessage}
+              onRetry={loadSpecies}
+              orientation={orientation}
+              onOrientationChange={setOrientation}
+              animationSpeed={animationSpeed}
+              onAnimationSpeedChange={setAnimationSpeed}
+              soundEnabled={soundEnabled}
+              onToggleSound={handleToggleSound}
+              voiceEnabled={voiceEnabled}
+              onToggleVoice={handleToggleVoice}
+              exploreTreeRoot={exploreTreeRoot}
+              exploreExpandedIds={exploreExpandedIds}
+              onToggleExploreNode={handleToggleExploreNode}
+              onExpandAllExplore={handleExpandAllExplore}
+              onCollapseAllExplore={handleCollapseAllExplore}
+              onResetExplore={handleResetExplore}
+              exploreZoom={exploreZoom}
+              onExploreZoomChange={setExploreZoom}
+              exploreAnimTrigger={exploreAnimTrigger}
+              firstAnimalId={firstAnimalId}
+              secondAnimalId={secondAnimalId}
+              onFirstAnimalChange={setFirstAnimalId}
+              onSecondAnimalChange={setSecondAnimalId}
+              comparison={comparison}
+              showFullComparisonTree={showFullComparisonTree}
+              onToggleFullComparisonTree={() => setShowFullComparisonTree((p) => !p)}
+              onHighlightPath={handleHighlightPath}
+              onQuickComparePair={handleQuickComparePair}
+              onFocusSingleSpecies={handleFocusSingleSpecies}
+              onClearComparison={handleClearComparison}
+              activeTraitLens={activeTraitLens}
+              traitHighlight={traitHighlight}
+              onSelectTraitLens={handleSelectTraitLens}
+              timeMachineMya={timeMachineMya}
+              timeMachineOpen={timeMachineOpen}
+              timeMachineHighlight={timeMachineHighlight}
+              onSelectTimeMachineMya={handleSelectTimeMachineMya}
+              onToggleTimeMachine={handleToggleTimeMachine}
+              onOpenSpecies={setActiveSpeciesModal}
+            />
+          }
+        />
 
-      {/* Short Intro Banner */}
-      <div className="bg-gradient-to-r from-teal-50/90 via-sky-50/70 to-amber-50/75 border-b border-slate-200/70">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-slate-700 leading-snug">
-            {loadState === 'ready' ? (
-              <>
-                This tree is grown from all{' '}
-                <strong className="font-semibold text-teal-900 tabular-nums">
-                  {speciesList.length}
-                </strong>{' '}
-                {speciesList.length === 1 ? 'animal' : 'animals'} in our collection — take your time exploring branches and discovering surprising cousins.
-              </>
-            ) : loadState === 'loading' ? (
-              'Growing the tree of life from our animal collection…'
-            ) : (
-              'We could not reach the animal collection right now.'
-            )}
-          </p>
-        </div>
-      </div>
-
-      {/* Main Workspace */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-5">
-        {loadState === 'loading' && (
-          <div
-            className="rounded-3xl bg-white border border-slate-200 p-8 sm:p-12 text-center space-y-4"
-            aria-busy="true"
-            role="status"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-700 mx-auto flex items-center justify-center animate-pulse">
-              <Leaf className="w-6 h-6" aria-hidden="true" />
-            </div>
-            <p className="font-display text-xl text-slate-800">Gathering all the animals…</p>
-            <p className="text-sm text-slate-500">
-              Setting up branches from Life down to each genus and species.
-            </p>
-          </div>
-        )}
-
-        {loadState === 'error' && (
-          <div
-            role="alert"
-            className="rounded-3xl bg-white border border-rose-200 p-8 sm:p-10 max-w-xl mx-auto text-center space-y-4 shadow-xs"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-700 mx-auto flex items-center justify-center">
-              <AlertCircle className="w-6 h-6" aria-hidden="true" />
-            </div>
-            <h2 className="font-display text-2xl font-semibold text-slate-900">
-              Couldn&apos;t load the animal tree
-            </h2>
-            <p className="text-sm text-slate-600 leading-relaxed">{errorMessage}</p>
-            <button
-              type="button"
-              onClick={loadSpecies}
-              className="inline-flex items-center justify-center gap-2 px-5 h-11 rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors cursor-pointer"
-            >
-              <RefreshCw className="w-4 h-4" aria-hidden="true" />
-              <span>Try again</span>
-            </button>
-          </div>
-        )}
-
-        {loadState === 'ready' && speciesList.length === 0 && (
-          <div
-            role="status"
-            className="rounded-3xl bg-white border border-slate-200 p-8 sm:p-12 max-w-xl mx-auto text-center space-y-3 shadow-xs"
-          >
-            <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-700 mx-auto flex items-center justify-center">
-              <Leaf className="w-6 h-6" aria-hidden="true" />
-            </div>
-            <h2 className="font-display text-2xl font-semibold text-slate-900">
-              No animals on the tree yet
-            </h2>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              The species list is currently empty. Add animals to <code className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 text-xs">species.json</code> and reload to watch the branches grow automatically!
-            </p>
-          </div>
-        )}
-
-        {loadState === 'ready' && speciesList.length > 0 && (
-          <>
-            {activeTab === 'explore' ? (
-              <div id="panel-explore" role="tabpanel" aria-labelledby="tab-explore">
-                <ExploreView
-                  speciesList={speciesList}
-                  treeRoot={exploreTreeRoot}
-                  stageCatalog={stageCatalog}
-                  orientation={orientation}
-                  onOrientationChange={setOrientation}
-                  expandedIds={exploreExpandedIds}
-                  onToggleNode={handleToggleExploreNode}
-                  onExpandAll={handleExpandAllExplore}
-                  onCollapseAll={handleCollapseAllExplore}
-                  onResetTree={handleResetExplore}
-                  zoom={exploreZoom}
-                  onZoomChange={setExploreZoom}
-                  animationSpeed={animationSpeed}
-                  onAnimationSpeedChange={setAnimationSpeed}
-                  animateTrigger={exploreAnimTrigger}
-                  firstAnimalId={firstAnimalId}
-                  secondAnimalId={secondAnimalId}
-                  onFirstAnimalChange={setFirstAnimalId}
-                  onSecondAnimalChange={setSecondAnimalId}
-                  comparison={comparison}
-                  showFullComparisonTree={showFullComparisonTree}
-                  onToggleFullComparisonTree={() => setShowFullComparisonTree((prev) => !prev)}
-                  onHighlightPath={handleHighlightPath}
-                  onQuickComparePair={handleQuickComparePair}
-                  onClearComparison={handleClearComparison}
-                  activeTraitLens={activeTraitLens}
-                  traitHighlight={traitHighlight}
-                  onSelectTraitLens={handleSelectTraitLens}
-                  timeMachineMya={timeMachineMya}
-                  timeMachineOpen={timeMachineOpen}
-                  timeMachineHighlight={timeMachineHighlight}
-                  onSelectTimeMachineMya={handleSelectTimeMachineMya}
-                  onToggleTimeMachine={handleToggleTimeMachine}
-                  soundEnabled={soundEnabled}
-                  onToggleSound={handleToggleSound}
-                  voiceEnabled={voiceEnabled}
-                  onToggleVoice={handleToggleVoice}
-                  onOpenSpecies={setActiveSpeciesModal}
-                />
+        <Route
+          path="/lab"
+          element={
+            <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+              <div>
+                <p className="text-sm font-semibold text-[#BE123C]">Hands-on science</p>
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#172B24] mt-0.5">
+                  Discovery Lab
+                </h1>
               </div>
-            ) : activeTab === 'build' ? (
-              <div id="panel-build" role="tabpanel" aria-labelledby="tab-build">
-                <BuildView
-                  allSpecies={speciesList}
-                  stageCatalog={stageCatalog}
-                  orientation={orientation}
-                  onOrientationChange={setOrientation}
-                  animationSpeed={animationSpeed}
-                  onAnimationSpeedChange={setAnimationSpeed}
-                  soundEnabled={soundEnabled}
-                  onToggleSound={handleToggleSound}
-                  voiceEnabled={voiceEnabled}
-                  onToggleVoice={handleToggleVoice}
-                  onOpenSpecies={setActiveSpeciesModal}
-                />
-              </div>
-            ) : (
-              <div id="panel-lab" role="tabpanel" aria-labelledby="tab-lab">
+
+              {loadState === 'loading' ? (
+                <div className="rounded-3xl bg-white border border-[#E6DFC8] p-10 text-center text-sm text-[#4B6359]">
+                  Setting up the lab scanners…
+                </div>
+              ) : loadState === 'error' ? (
+                <div className="rounded-3xl bg-white border border-rose-200 p-8 max-w-xl mx-auto text-center space-y-3">
+                  <p className="font-display text-xl font-bold text-[#172B24]">
+                    Could not load the Discovery Lab
+                  </p>
+                  <button
+                    type="button"
+                    onClick={loadSpecies}
+                    className="px-5 h-11 rounded-2xl bg-[#15803D] text-white text-sm font-semibold cursor-pointer"
+                  >
+                    Try again
+                  </button>
+                </div>
+              ) : (
                 <DiscoveryLabView
                   speciesList={speciesList}
                   onOpenSpecies={setActiveSpeciesModal}
                   onCompareOnTree={handleCompareFromLab}
                 />
-              </div>
-            )}
-          </>
-        )}
-      </main>
+              )}
+            </main>
+          }
+        />
 
-      {/* Full Species Card Modal */}
+        {/* Fallback for unknown routes */}
+        <Route
+          path="*"
+          element={
+            <main className="flex-1 py-16 px-4">
+              <div className="rounded-3xl bg-white border border-[#E6DFC8] p-10 max-w-lg mx-auto text-center space-y-4">
+                <h1 className="font-display text-3xl font-bold text-[#172B24]">Page not found</h1>
+                <p className="text-sm text-[#4B6359]">
+                  That branch doesn&apos;t exist on our map. Head back home or browse all 300
+                  animals!
+                </p>
+                <div className="flex flex-wrap justify-center gap-3 pt-1">
+                  <Link
+                    to="/"
+                    className="px-5 h-11 inline-flex items-center rounded-2xl bg-[#15803D] text-white text-sm font-semibold"
+                  >
+                    Back to Home
+                  </Link>
+                  <Link
+                    to="/animals"
+                    className="px-5 h-11 inline-flex items-center rounded-2xl bg-white border border-[#DFD7BF] text-[#172B24] text-sm font-semibold"
+                  >
+                    Explore 300 animals
+                  </Link>
+                </div>
+              </div>
+            </main>
+          }
+        />
+      </Routes>
+
+      {/* Quick Species Modal (used when clicking animals inside Tree / Build / Discovery Lab) */}
       <SpeciesModal
         species={activeSpeciesModal}
         compareFirstAnimal={compareFirstAnimal}
@@ -522,6 +719,6 @@ export default function App() {
         onStartPath={handleStartPathFromModal}
         onFinishPath={handleFinishPathFromModal}
       />
-    </div>
+    </SiteLayout>
   );
 }
