@@ -274,6 +274,32 @@ export const CLASS_PALETTES: Record<string, ClassColorPalette> = {
     hexAccent: '#92400E',
     hexInk: '#44403C',
   },
+  Chilopoda: {
+    name: 'Chilopoda',
+    bg: 'bg-amber-50/95',
+    bgTo: 'to-yellow-50/85',
+    border: 'border-amber-300',
+    text: 'text-amber-950',
+    subtext: 'text-amber-800',
+    accent: '#B45309',
+    ring: 'ring-amber-300',
+    hexBg: '#FEF3C7',
+    hexAccent: '#B45309',
+    hexInk: '#78350F',
+  },
+  Merostomata: {
+    name: 'Merostomata',
+    bg: 'bg-slate-100/95',
+    bgTo: 'to-teal-50/85',
+    border: 'border-slate-300',
+    text: 'text-slate-900',
+    subtext: 'text-slate-700',
+    accent: '#0F766E',
+    ring: 'ring-teal-300',
+    hexBg: '#E2E8F0',
+    hexAccent: '#0F766E',
+    hexInk: '#1E293B',
+  },
 };
 
 export const NEUTRAL_PALETTE: ClassColorPalette = {

@@ -126,14 +126,22 @@ export interface TimeMachineHighlight {
 }
 
 const CETACEAN_FAMILIES = new Set([
+  'balaenidae',
   'balaenopteridae',
   'delphinidae',
   'monodontidae',
   'phocoenidae',
   'physeteridae',
+  'platanistidae',
 ]);
 
-const AFROTHERIA_ORDERS = new Set(['proboscidea', 'hyracoidea', 'sirenia']);
+const AFROTHERIA_ORDERS = new Set([
+  'proboscidea',
+  'hyracoidea',
+  'sirenia',
+  'tubulidentata',
+  'afrosoricida',
+]);
 
 export interface EverydayReference {
   id: 'rice' | 'battery' | 'ball' | 'bicycle' | 'car' | 'bus';
@@ -247,11 +255,25 @@ export function getSpeciesLineageOriginMya(species: SpeciesRecord): {
       timeCapsuleNote: 'Five-sided sea stars and urchins crawled across ancient Ordovician reefs.',
     };
   }
+  if (cls === 'merostomata') {
+    return {
+      originMya: 450,
+      isLivingTimeCapsule: true,
+      timeCapsuleNote: 'Horseshoe crabs have patrolled coastal sandy bays virtually unchanged for 450 million years.',
+    };
+  }
   if (cls === 'arachnida') {
     return {
       originMya: 430,
       isLivingTimeCapsule: true,
       timeCapsuleNote: 'Scorpions and spiders were among the very first animals to walk on dry land.',
+    };
+  }
+  if (cls === 'chilopoda') {
+    return {
+      originMya: 420,
+      isLivingTimeCapsule: true,
+      timeCapsuleNote: 'Centipedes were among Earth’s earliest swift land predators over 400 million years ago.',
     };
   }
   if (cls === 'malacostraca') {

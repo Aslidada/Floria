@@ -195,7 +195,7 @@ function TreeWorkspacePage(props: TreeWorkspaceProps) {
           <div className="w-12 h-12 rounded-2xl bg-[#ECFDF3] text-[#15803D] mx-auto flex items-center justify-center animate-pulse">
             <Leaf className="w-6 h-6" aria-hidden="true" />
           </div>
-          <p className="font-display text-xl text-[#172B24]">Gathering all 300 animals…</p>
+          <p className="font-display text-xl text-[#172B24]">Gathering all the animals…</p>
         </div>
       )}
 
@@ -688,8 +688,8 @@ export default function App() {
               <div className="rounded-3xl bg-white border border-[#E6DFC8] p-10 max-w-lg mx-auto text-center space-y-4">
                 <h1 className="font-display text-3xl font-bold text-[#172B24]">Page not found</h1>
                 <p className="text-sm text-[#4B6359]">
-                  That branch doesn&apos;t exist on our map. Head back home or browse all 300
-                  animals!
+                  That branch doesn&apos;t exist on our map. Head back home or browse all{' '}
+                  {speciesList.length || 355} animals!
                 </p>
                 <div className="flex flex-wrap justify-center gap-3 pt-1">
                   <Link
@@ -702,7 +702,7 @@ export default function App() {
                     to="/animals"
                     className="px-5 h-11 inline-flex items-center rounded-2xl bg-white border border-[#DFD7BF] text-[#172B24] text-sm font-semibold"
                   >
-                    Explore 300 animals
+                    Explore all animals
                   </Link>
                 </div>
               </div>

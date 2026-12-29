@@ -115,7 +115,7 @@ export function AnimalDetailPage({
             Animal not found
           </h1>
           <p className="text-sm sm:text-base text-[#4B6359] leading-relaxed">
-            We couldn&apos;t find a creature matching <code className="px-1.5 py-0.5 rounded bg-[#F3EFE0] text-[#172B24]">{slug}</code> in our 300-animal guide.
+            We couldn&apos;t find a creature matching <code className="px-1.5 py-0.5 rounded bg-[#F3EFE0] text-[#172B24]">{slug}</code> in our {speciesList.length || 355}-animal guide.
           </p>
           <Link
             to="/animals"

@@ -281,6 +281,24 @@
       "story": "Clitellates wiggle through rich garden soil with smooth segmented bodies, mixing air and nutrients so plants can grow tall."
     },
     {
+      "key": "class:Chilopoda",
+      "rank": "class",
+      "label": "Chilopoda",
+      "visualForm": "annelid_rings",
+      "motionStyle": "scurry",
+      "headline": "Fast multi-legged night hunters",
+      "story": "Centipedes sprint across damp rocks and walls on one pair of jointed legs per segment, using delicate front claws to catch insects."
+    },
+    {
+      "key": "class:Merostomata",
+      "rank": "class",
+      "label": "Merostomata",
+      "visualForm": "crustacean_claws",
+      "motionStyle": "glide",
+      "headline": "Armored living fossils of ancient seas",
+      "story": "Horseshoe crabs have glided across shallow sandy bays under smooth domed helmet shells for 450 million years—closer cousins to spiders than to crabs!"
+    },
+    {
       "key": "order:Carnivora",
       "rank": "order",
       "label": "Carnivora",

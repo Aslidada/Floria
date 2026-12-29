@@ -166,7 +166,7 @@ export function LandingPage({ speciesList, loadState, onRetry }: LandingPageProp
                 className="text-base sm:text-lg text-[#425A50] leading-relaxed max-w-xl animate-hero-rise"
                 style={{ animationDelay: '140ms' }}
               >
-                Browse 300 real animals, climb their seven rungs from Kingdom down to Species,
+                Browse {speciesList.length || 355} real animals, climb their seven rungs from Kingdom down to Species,
                 compare surprising cousins on a living tree, and test your skills in the Discovery
                 Lab.
               </p>
@@ -179,7 +179,7 @@ export function LandingPage({ speciesList, loadState, onRetry }: LandingPageProp
                   to="/animals"
                   className="inline-flex items-center justify-center gap-2 px-6 h-13 rounded-2xl bg-[#15803D] text-white font-semibold text-base shadow-sm hover:bg-[#166534] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] focus-visible:ring-offset-2"
                 >
-                  <span>Explore 300 animals</span>
+                  <span>Explore {speciesList.length || 355} animals</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </Link>
 
@@ -210,7 +210,7 @@ export function LandingPage({ speciesList, loadState, onRetry }: LandingPageProp
                 </div>
                 <div>
                   <p className="font-display text-2xl font-bold text-[#172B24] tabular-nums">
-                    {speciesList.length > 0 ? speciesList.length : 300}
+                    {speciesList.length > 0 ? speciesList.length : 355}
                   </p>
                   <p className="text-xs font-medium text-[#526B60] mt-0.5">Real animals &amp; photos</p>
                 </div>
@@ -340,7 +340,7 @@ export function LandingPage({ speciesList, loadState, onRetry }: LandingPageProp
                     <BookOpen className="w-5 h-5" aria-hidden="true" />
                   </span>
                   <h3 className="font-display text-xl font-bold text-[#0C4A6E]">
-                    300-Animal Field Guide
+                    {speciesList.length || 355}-Animal Field Guide
                   </h3>
                   <p className="text-sm text-[#1E5673] leading-relaxed">
                     Search and filter real wildlife photos by Class and Order, and climb any
@@ -756,7 +756,7 @@ export function LandingPage({ speciesList, loadState, onRetry }: LandingPageProp
               className="inline-flex items-center justify-center gap-2 px-7 h-13 rounded-2xl bg-[#15803D] text-white font-semibold text-base shadow-sm hover:bg-[#166534] transition-colors whitespace-nowrap"
             >
               <Search className="w-4 h-4" aria-hidden="true" />
-              <span>Explore 300 animals</span>
+              <span>Explore {speciesList.length || 355} animals</span>
             </Link>
             <Link
               to="/tree"

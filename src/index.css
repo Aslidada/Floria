@@ -36,6 +36,12 @@
   background-size: 22px 22px;
 }
 
+.comic-halftone-paper {
+  background-color: #f8f3e4;
+  background-image: radial-gradient(rgba(30, 41, 59, 0.08) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
 @keyframes branchFadeIn {
   from {
     opacity: 0;

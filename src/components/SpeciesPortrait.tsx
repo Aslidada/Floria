@@ -182,7 +182,7 @@ export function pickSpeciesArchetype(species: SpeciesRecord): {
   if (cls === 'reptilia') {
     if (id.includes('turtle') || id.includes('tortoise')) return { type: 'turtle', primary: '#2F855A', secondary: '#9AE6B4', accent: '#22543D' };
     if (id.includes('chameleon')) return { type: 'chameleon', primary: '#16A34A', secondary: '#86EFAC', accent: '#FACC15' };
-    if (id.includes('cobra') || id.includes('python') || id.includes('hognose')) return { type: 'snake', primary: '#8B6F47', secondary: '#E7D5B8', accent: '#3F2E1A' };
+    if (id.includes('cobra') || id.includes('python') || id.includes('hognose') || id.includes('taipan')) return { type: 'snake', primary: '#8B6F47', secondary: '#E7D5B8', accent: '#3F2E1A' };
     if (id.includes('corn-snake')) return { type: 'snake', primary: '#EA580C', secondary: '#FEF08A', accent: '#7C2D12' };
     if (id.includes('boa') || id.includes('anaconda') || id.includes('snake')) return { type: 'snake', primary: '#15803D', secondary: '#F8FAFC', accent: '#052E16' };
     if (id.includes('gecko')) return { type: 'lizard', primary: '#F59E0B', secondary: '#FEF08A', accent: '#451A03' };
@@ -221,7 +221,7 @@ export function pickSpeciesArchetype(species: SpeciesRecord): {
   // Class Chondrichthyes (Sharks & Rays)
   if (cls === 'chondrichthyes') {
     if (id.includes('whale-shark') || id.includes('zebra-shark')) return { type: 'shark', primary: '#3B6488', secondary: '#E2E8F0', accent: '#1E3A5F' };
-    if (id.includes('shark') || id.includes('wobbegong') || id.includes('sawfish')) return { type: 'shark', primary: '#64748B', secondary: '#F1F5F9', accent: '#334155' };
+    if (id.includes('shark') || id.includes('wobbegong') || id.includes('sawfish') || id.includes('chimaera')) return { type: 'shark', primary: '#64748B', secondary: '#F1F5F9', accent: '#334155' };
     return { type: 'ray', primary: '#435579', secondary: '#38BDF8', accent: '#1E293B' };
   }
 
@@ -255,10 +255,12 @@ export function pickSpeciesArchetype(species: SpeciesRecord): {
   }
   if (cls === 'arachnida') {
     if (id.includes('peacock-jumping')) return { type: 'spider', primary: '#2563EB', secondary: '#EF4444', accent: '#FACC15' };
-    if (id.includes('tarantula')) return { type: 'spider', primary: '#292524', secondary: '#F97316', accent: '#0F172A' };
+    if (id.includes('tarantula') || id.includes('birdeater')) return { type: 'spider', primary: '#292524', secondary: '#F97316', accent: '#0F172A' };
     if (id.includes('velvet-mite')) return { type: 'spider', primary: '#DC2626', secondary: '#FCA5A5', accent: '#7F1D1D' };
     return { type: 'spider', primary: '#6D28D9', secondary: '#DDD6FE', accent: '#3B0764' };
   }
+  if (cls === 'chilopoda') return { type: 'worm', primary: '#B45309', secondary: '#FDE68A', accent: '#78350F' };
+  if (cls === 'merostomata') return { type: 'crab', primary: '#57534E', secondary: '#A8A29E', accent: '#292524' };
   if (cls === 'insecta') {
     if (id.includes('blue-morpho')) return { type: 'butterfly', primary: '#2563EB', secondary: '#1E293B', accent: '#93C5FD' };
     if (id.includes('luna-moth')) return { type: 'butterfly', primary: '#86EFAC', secondary: '#FEF08A', accent: '#15803D' };

@@ -138,6 +138,8 @@ const CLASS_QUESTIONS: Record<string, string> = {
   Clitellata: 'Does it tunnel smoothly through soil or freshwater without bristles?',
   Demospongiae: 'Does it pump seawater through soft, fibrous internal chambers?',
   Eutardigrada: 'Can it curl into a tough survival tun when its moss dries up?',
+  Chilopoda: 'Does it sprint on many jointed legs—one pair on every body segment?',
+  Merostomata: 'Does it wear an ancient domed helmet shell with a steering tail spine in shallow seas?',
 };
 
 export function getSpeciesBySlug(

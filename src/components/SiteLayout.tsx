@@ -211,7 +211,7 @@ export function SiteLayout({ children }: SiteLayoutProps) {
                   to="/animals"
                   className="px-3 py-3 rounded-2xl text-base font-semibold text-[#15803D] bg-[#ECFDF3]"
                 >
-                  Explore 300 animals
+                  Explore all animals
                 </Link>
                 <button
                   type="button"

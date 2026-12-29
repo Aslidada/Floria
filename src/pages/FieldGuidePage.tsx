@@ -92,7 +92,7 @@ export function FieldGuidePage({
           <p className="text-base sm:text-lg text-[#4B6359] leading-relaxed">
             Search for an animal, or pick a class and an order to narrow our{' '}
             <span className="font-semibold text-[#172B24] tabular-nums">
-              {speciesList.length || 300}
+              {speciesList.length || 355}
             </span>
             -animal guide.
           </p>

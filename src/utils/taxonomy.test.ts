@@ -55,12 +55,12 @@ function seededRng(seed: number): () => number {
   };
 }
 
-test('public/species.json contains 300 valid unique animals with wide taxonomic spread', () => {
-  assert.equal(realSpecies.length, 300);
+test('public/species.json contains 355 valid unique animals with wide taxonomic spread', () => {
+  assert.equal(realSpecies.length, 355);
   const ids = new Set(realSpecies.map((s) => s.id));
-  assert.equal(ids.size, 300, 'all species IDs must be unique');
+  assert.equal(ids.size, 355, 'all species IDs must be unique');
   const names = new Set(realSpecies.map((s) => s.name.toLowerCase()));
-  assert.equal(names.size, 300, 'all species names must be unique');
+  assert.equal(names.size, 355, 'all species names must be unique');
 
   const phyla = new Set(realSpecies.map((s) => s.phylum));
   assert.ok(phyla.has('Annelida'), 'dataset should include Phylum Annelida');
@@ -80,6 +80,8 @@ test('public/species.json contains 300 valid unique animals with wide taxonomic 
     'Insecta',
     'Arachnida',
     'Malacostraca',
+    'Chilopoda',
+    'Merostomata',
     'Anthozoa',
     'Echinoidea',
     'Asteroidea',
@@ -505,6 +507,8 @@ test('pickSpeciesArchetype assigns a class-faithful portrait archetype to all 30
     Insecta: ['butterfly', 'ladybug', 'beetle', 'bee', 'ant', 'dragonfly', 'mantis'],
     Arachnida: ['spider'],
     Malacostraca: ['shrimp', 'crab'],
+    Chilopoda: ['worm'],
+    Merostomata: ['crab'],
     Eutardigrada: ['tardigrade'],
     Demospongiae: ['sponge'],
     Anthozoa: ['coral'],
