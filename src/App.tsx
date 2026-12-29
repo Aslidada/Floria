@@ -16,6 +16,7 @@ import {
 import type { StageCatalogFile, StageCatalogMap } from './utils/stageCatalog';
 import { computeTraitHighlight } from './utils/traitExplorer';
 import type { TraitLensId } from './utils/traitExplorer';
+import { computeTimeMachineHighlight } from './utils/scienceEngine';
 import { stopSpeaking } from './utils/soundAndSpeech';
 import { ExploreView } from './components/ExploreView';
 import { BuildView } from './components/BuildView';
@@ -48,6 +49,8 @@ export default function App() {
   const [comparison, setComparison] = useState<PathComparisonResult | null>(null);
   const [showFullComparisonTree, setShowFullComparisonTree] = useState(false);
   const [activeTraitLens, setActiveTraitLens] = useState<TraitLensId>('all');
+  const [timeMachineMya, setTimeMachineMya] = useState(0);
+  const [timeMachineOpen, setTimeMachineOpen] = useState(false);
 
   // Shared modal state
   const [activeSpeciesModal, setActiveSpeciesModal] = useState<SpeciesRecord | null>(null);
@@ -98,6 +101,11 @@ export default function App() {
   const traitHighlight = useMemo(
     () => computeTraitHighlight(exploreTreeRoot, activeTraitLens),
     [exploreTreeRoot, activeTraitLens],
+  );
+
+  const timeMachineHighlight = useMemo(
+    () => computeTimeMachineHighlight(exploreTreeRoot, timeMachineMya),
+    [exploreTreeRoot, timeMachineMya],
   );
 
   const compareFirstAnimal = useMemo(
@@ -152,11 +160,14 @@ export default function App() {
     setComparison(null);
     setShowFullComparisonTree(false);
     setActiveTraitLens('all');
+    setTimeMachineMya(0);
+    setTimeMachineOpen(false);
   };
 
   const handleSelectTraitLens = useCallback(
     (lensId: TraitLensId) => {
       setActiveTraitLens(lensId);
+      setTimeMachineMya(0);
       setFirstAnimalId('');
       setSecondAnimalId('');
       setComparison(null);
@@ -173,11 +184,44 @@ export default function App() {
     [exploreTreeRoot],
   );
 
+  const handleSelectTimeMachineMya = useCallback(
+    (mya: number) => {
+      setTimeMachineMya(mya);
+      if (mya > 0) {
+        setTimeMachineOpen(true);
+        setActiveTraitLens('all');
+        setFirstAnimalId('');
+        setSecondAnimalId('');
+        setComparison(null);
+        setShowFullComparisonTree(false);
+        const highlight = computeTimeMachineHighlight(exploreTreeRoot, mya);
+        if (highlight && highlight.expandedNodeIds.size > 0) {
+          setExploreExpandedIds(new Set(highlight.expandedNodeIds));
+        }
+      } else {
+        setExploreExpandedIds(getInitialExpandedIds());
+      }
+    },
+    [exploreTreeRoot],
+  );
+
+  const handleToggleTimeMachine = useCallback(() => {
+    setTimeMachineOpen((prev) => {
+      const next = !prev;
+      if (!next && timeMachineMya > 0) {
+        setTimeMachineMya(0);
+        setExploreExpandedIds(getInitialExpandedIds());
+      }
+      return next;
+    });
+  }, [timeMachineMya]);
+
   const runHighlightPath = useCallback(
     (idA: string, idB: string) => {
       const result = computePathComparison(exploreTreeRoot, idA, idB);
       if (!result) return;
       setActiveTraitLens('all');
+      setTimeMachineMya(0);
       setComparison(result);
       setShowFullComparisonTree(false);
       setExploreExpandedIds(new Set(result.expandedNodeIds));
@@ -191,6 +235,15 @@ export default function App() {
     runHighlightPath(firstAnimalId, secondAnimalId);
   };
 
+  const handleQuickComparePair = useCallback(
+    (firstId: string, secondId: string) => {
+      setFirstAnimalId(firstId);
+      setSecondAnimalId(secondId);
+      runHighlightPath(firstId, secondId);
+    },
+    [runHighlightPath],
+  );
+
   const handleClearComparison = () => {
     setFirstAnimalId('');
     setSecondAnimalId('');
@@ -203,6 +256,7 @@ export default function App() {
     setSecondAnimalId('');
     setComparison(null);
     setActiveTraitLens('all');
+    setTimeMachineMya(0);
     setActiveSpeciesModal(null);
     setActiveTab('explore');
   };
@@ -384,10 +438,16 @@ export default function App() {
                   showFullComparisonTree={showFullComparisonTree}
                   onToggleFullComparisonTree={() => setShowFullComparisonTree((prev) => !prev)}
                   onHighlightPath={handleHighlightPath}
+                  onQuickComparePair={handleQuickComparePair}
                   onClearComparison={handleClearComparison}
                   activeTraitLens={activeTraitLens}
                   traitHighlight={traitHighlight}
                   onSelectTraitLens={handleSelectTraitLens}
+                  timeMachineMya={timeMachineMya}
+                  timeMachineOpen={timeMachineOpen}
+                  timeMachineHighlight={timeMachineHighlight}
+                  onSelectTimeMachineMya={handleSelectTimeMachineMya}
+                  onToggleTimeMachine={handleToggleTimeMachine}
                   soundEnabled={soundEnabled}
                   onToggleSound={handleToggleSound}
                   voiceEnabled={voiceEnabled}

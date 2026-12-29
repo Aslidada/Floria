@@ -1,11 +1,25 @@
 import { useMemo } from 'react';
-import { GitFork, RotateCcw, ChevronsUpDown, X, Layers, Search } from 'lucide-react';
+import {
+  GitFork,
+  RotateCcw,
+  ChevronsUpDown,
+  X,
+  Layers,
+  Search,
+  Sparkles,
+  History,
+} from 'lucide-react';
 import type { SpeciesRecord, TreeNode } from '../types/species';
 import { getAllExpandableNodeIds, pruneTreeToComparison } from '../utils/taxonomy';
 import type { AnimationSpeed, PathComparisonResult } from '../utils/taxonomy';
 import type { StageCatalogMap } from '../utils/stageCatalog';
 import { TRAIT_LENSES } from '../utils/traitExplorer';
 import type { TraitHighlightResult, TraitLensId } from '../utils/traitExplorer';
+import { SURPRISING_COUSIN_PAIRS } from '../utils/scienceEngine';
+import type { TimeMachineHighlight } from '../utils/scienceEngine';
+import { AnimalSearchPicker } from './AnimalSearchPicker';
+import { TimeMachineBar } from './TimeMachineBar';
+import { EngineeringBlueprintCard } from './EngineeringBlueprintCard';
 import { TreeCanvas } from './TreeCanvas';
 import type { TreeOrientation } from './TreeCanvas';
 
@@ -33,10 +47,16 @@ interface ExploreViewProps {
   showFullComparisonTree: boolean;
   onToggleFullComparisonTree: () => void;
   onHighlightPath: () => void;
+  onQuickComparePair: (firstId: string, secondId: string) => void;
   onClearComparison: () => void;
   activeTraitLens: TraitLensId;
   traitHighlight: TraitHighlightResult | null;
   onSelectTraitLens: (lensId: TraitLensId) => void;
+  timeMachineMya: number;
+  timeMachineOpen: boolean;
+  timeMachineHighlight: TimeMachineHighlight | null;
+  onSelectTimeMachineMya: (mya: number) => void;
+  onToggleTimeMachine: () => void;
   soundEnabled: boolean;
   onToggleSound: () => void;
   voiceEnabled: boolean;
@@ -68,10 +88,16 @@ export function ExploreView({
   showFullComparisonTree,
   onToggleFullComparisonTree,
   onHighlightPath,
+  onQuickComparePair,
   onClearComparison,
   activeTraitLens,
   traitHighlight,
   onSelectTraitLens,
+  timeMachineMya,
+  timeMachineOpen,
+  timeMachineHighlight,
+  onSelectTimeMachineMya,
+  onToggleTimeMachine,
   soundEnabled,
   onToggleSound,
   voiceEnabled,
@@ -94,6 +120,7 @@ export function ExploreView({
   const isAllExpanded = allExpandableIds.size > 0 && expandedIds.size >= allExpandableIds.size;
 
   const canHighlight = Boolean(firstAnimalId && secondAnimalId);
+  const showTimeMachine = (timeMachineOpen || timeMachineMya > 0) && !comparison;
 
   return (
     <div className="space-y-4">
@@ -104,56 +131,32 @@ export function ExploreView({
       >
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           {/* Highlight path between two animals */}
-          <div className="flex-1 space-y-2">
+          <div className="flex-1 space-y-2.5">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
               <GitFork className="w-4 h-4 text-teal-700" aria-hidden="true" />
               <span>Highlight the path between two animals</span>
             </div>
 
             <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-end gap-2.5">
-              <div className="flex-1 min-w-[175px] max-w-full sm:max-w-[230px]">
-                <label
-                  htmlFor="compare-first-animal"
-                  className="block text-xs font-medium text-slate-600 mb-1"
-                >
-                  First animal
-                </label>
-                <select
-                  id="compare-first-animal"
-                  value={firstAnimalId}
-                  onChange={(e) => onFirstAnimalChange(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 cursor-pointer"
-                >
-                  <option value="">Choose first animal…</option>
-                  {sortedSpecies.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <AnimalSearchPicker
+                id="compare-first-animal"
+                label="First animal"
+                placeholder="Type an animal name…"
+                speciesList={sortedSpecies}
+                selectedId={firstAnimalId}
+                onChange={onFirstAnimalChange}
+                accent="amber"
+              />
 
-              <div className="flex-1 min-w-[175px] max-w-full sm:max-w-[230px]">
-                <label
-                  htmlFor="compare-second-animal"
-                  className="block text-xs font-medium text-slate-600 mb-1"
-                >
-                  Second animal
-                </label>
-                <select
-                  id="compare-second-animal"
-                  value={secondAnimalId}
-                  onChange={(e) => onSecondAnimalChange(e.target.value)}
-                  className="w-full h-11 px-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 cursor-pointer"
-                >
-                  <option value="">Choose second animal…</option>
-                  {sortedSpecies.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <AnimalSearchPicker
+                id="compare-second-animal"
+                label="Second animal"
+                placeholder="Type a second animal…"
+                speciesList={sortedSpecies}
+                selectedId={secondAnimalId}
+                onChange={onSecondAnimalChange}
+                accent="indigo"
+              />
 
               <div className="flex items-center gap-2">
                 <button
@@ -178,10 +181,43 @@ export function ExploreView({
                 )}
               </div>
             </div>
+
+            {/* One-tap Surprising Cousins starters */}
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 mr-1">
+                <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
+                <span>Try a surprising pair:</span>
+              </span>
+              {SURPRISING_COUSIN_PAIRS.map((pair) => {
+                const isSelectedPair =
+                  comparison &&
+                  !comparison.sameSpecies &&
+                  ((comparison.speciesA.id === pair.firstId &&
+                    comparison.speciesB.id === pair.secondId) ||
+                    (comparison.speciesA.id === pair.secondId &&
+                      comparison.speciesB.id === pair.firstId));
+                return (
+                  <button
+                    key={pair.id}
+                    type="button"
+                    data-testid={`surprising-pair-${pair.id}`}
+                    onClick={() => onQuickComparePair(pair.firstId, pair.secondId)}
+                    title={pair.teaser}
+                    className={`px-2.5 min-h-[34px] rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+                      isSelectedPair
+                        ? 'bg-amber-50 border-amber-400 text-amber-950'
+                        : 'bg-slate-50/70 border-slate-200/90 text-slate-700 hover:bg-teal-50/70 hover:border-teal-300 hover:text-teal-900'
+                    }`}
+                  >
+                    {pair.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Tree utility buttons */}
-          <div className="flex flex-wrap items-center gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+          <div className="flex flex-wrap items-center gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 self-start lg:self-end">
             <button
               type="button"
               onClick={isAllExpanded ? onCollapseAll : onExpandAll}
@@ -202,37 +238,66 @@ export function ExploreView({
           </div>
         </div>
 
-        {/* Trait Explorer Lens */}
+        {/* Trait Explorer Lens + Time Machine Toggle */}
         <div className="pt-3 border-t border-slate-100 space-y-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 mr-1">
-              <Search className="w-3.5 h-3.5 text-teal-700 shrink-0" aria-hidden="true" />
-              <span>Find animals with…</span>
-            </span>
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Find animals by trait">
-              {TRAIT_LENSES.map((lens) => {
-                const isActive = activeTraitLens === lens.id;
-                return (
-                  <button
-                    key={lens.id}
-                    type="button"
-                    aria-pressed={isActive}
-                    data-testid={`trait-lens-${lens.id}`}
-                    onClick={() => onSelectTraitLens(lens.id)}
-                    className={`px-3 min-h-[38px] rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 ${
-                      isActive
-                        ? 'bg-teal-700 border-teal-700 text-white shadow-2xs'
-                        : 'bg-slate-50/90 border-slate-200 text-slate-700 hover:bg-teal-50/70 hover:border-teal-200 hover:text-teal-900'
-                    }`}
-                  >
-                    {lens.label}
-                  </button>
-                );
-              })}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 mr-1">
+                <Search className="w-3.5 h-3.5 text-teal-700 shrink-0" aria-hidden="true" />
+                <span>Find animals with…</span>
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Find animals by trait">
+                {TRAIT_LENSES.map((lens) => {
+                  const isActive = activeTraitLens === lens.id && timeMachineMya === 0;
+                  return (
+                    <button
+                      key={lens.id}
+                      type="button"
+                      aria-pressed={isActive}
+                      data-testid={`trait-lens-${lens.id}`}
+                      onClick={() => onSelectTraitLens(lens.id)}
+                      className={`px-3 min-h-[38px] rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 ${
+                        isActive
+                          ? 'bg-teal-700 border-teal-700 text-white shadow-2xs'
+                          : 'bg-slate-50/90 border-slate-200 text-slate-700 hover:bg-teal-50/70 hover:border-teal-200 hover:text-teal-900'
+                      }`}
+                    >
+                      {lens.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+
+            <button
+              type="button"
+              aria-pressed={showTimeMachine}
+              data-testid="time-machine-toggle"
+              onClick={onToggleTimeMachine}
+              className={`inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 ${
+                showTimeMachine
+                  ? 'bg-amber-700 border-amber-700 text-white shadow-2xs'
+                  : 'bg-amber-50/75 border-amber-200 text-amber-950 hover:bg-amber-100/75 hover:border-amber-300'
+              }`}
+            >
+              <History className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                {timeMachineMya > 0 ? `Time Machine (${timeMachineMya} MYA)` : 'Time Machine'}
+              </span>
+            </button>
           </div>
 
-          {traitHighlight && !comparison && (
+          {showTimeMachine && (
+            <TimeMachineBar
+              selectedMya={timeMachineMya}
+              onSelectMya={onSelectTimeMachineMya}
+              highlight={timeMachineHighlight}
+              totalSpeciesCount={speciesList.length}
+              onClose={onToggleTimeMachine}
+            />
+          )}
+
+          {traitHighlight && !comparison && timeMachineMya === 0 && (
             <div
               role="status"
               aria-live="polite"
@@ -263,7 +328,7 @@ export function ExploreView({
           )}
         </div>
 
-        {/* Comparison status message, accessible colour legend & Direct paths / Full tree toggle */}
+        {/* Comparison status message, accessible colour legend, Direct paths / Full tree toggle & Engineering Blueprint */}
         {comparison && (
           <div
             role="status"
@@ -296,29 +361,37 @@ export function ExploreView({
             </div>
 
             {!comparison.sameSpecies && (
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-slate-700">
-                <span className="inline-flex items-center gap-2">
-                  <span
-                    className="inline-block w-3.5 h-3.5 rounded bg-teal-700 border border-teal-800"
-                    aria-hidden="true"
-                  />
-                  <span>Shared path</span>
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <span
-                    className="inline-block w-3.5 h-3.5 rounded bg-amber-100 border-2 border-amber-500"
-                    aria-hidden="true"
-                  />
-                  <span>{comparison.speciesA.name} branch</span>
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <span
-                    className="inline-block w-3.5 h-3.5 rounded bg-indigo-100 border-2 border-indigo-500"
-                    aria-hidden="true"
-                  />
-                  <span>{comparison.speciesB.name} branch</span>
-                </span>
-              </div>
+              <>
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-slate-700">
+                  <span className="inline-flex items-center gap-2">
+                    <span
+                      className="inline-block w-3.5 h-3.5 rounded bg-teal-700 border border-teal-800"
+                      aria-hidden="true"
+                    />
+                    <span>Shared path</span>
+                  </span>
+                  <span className="inline-flex items-center gap-2">
+                    <span
+                      className="inline-block w-3.5 h-3.5 rounded bg-amber-100 border-2 border-amber-500"
+                      aria-hidden="true"
+                    />
+                    <span>{comparison.speciesA.name} branch</span>
+                  </span>
+                  <span className="inline-flex items-center gap-2">
+                    <span
+                      className="inline-block w-3.5 h-3.5 rounded bg-indigo-100 border-2 border-indigo-500"
+                      aria-hidden="true"
+                    />
+                    <span>{comparison.speciesB.name} branch</span>
+                  </span>
+                </div>
+
+                <EngineeringBlueprintCard
+                  speciesA={comparison.speciesA}
+                  speciesB={comparison.speciesB}
+                  onOpenSpecies={onOpenSpecies}
+                />
+              </>
             )}
           </div>
         )}
@@ -339,7 +412,8 @@ export function ExploreView({
         onAnimationSpeedChange={onAnimationSpeedChange}
         animateTrigger={animateTrigger}
         comparison={comparison}
-        traitHighlight={comparison ? null : traitHighlight}
+        traitHighlight={comparison || timeMachineMya > 0 ? null : traitHighlight}
+        timeMachineHighlight={comparison ? null : timeMachineHighlight}
         soundEnabled={soundEnabled}
         onToggleSound={onToggleSound}
         voiceEnabled={voiceEnabled}
@@ -349,3 +423,4 @@ export function ExploreView({
     </div>
   );
 }
+

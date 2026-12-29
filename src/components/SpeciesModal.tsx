@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { X, Compass, MapPin, Sparkles, GitFork, Volume2 } from 'lucide-react';
+import { X, Compass, MapPin, Sparkles, GitFork, Volume2, Wrench, Clock } from 'lucide-react';
 import type { SpeciesRecord } from '../types/species';
 import { getClassPalette } from '../utils/classColors';
 import { formatLatinName, getSpeciesPathLadder } from '../utils/taxonomy';
+import { getSpeciesEngineeringProfile } from '../utils/scienceEngine';
 import { isSpeechSupported, speakText, stopSpeaking } from '../utils/soundAndSpeech';
 import { SpeciesPortrait } from './SpeciesPortrait';
 
@@ -44,6 +45,7 @@ export function SpeciesModal({
 
   const palette = getClassPalette(species.class);
   const ladder = getSpeciesPathLadder(species);
+  const engineering = getSpeciesEngineeringProfile(species);
   const canFinishPath = Boolean(compareFirstAnimal && compareFirstAnimal.id !== species.id);
   const speechAvailable = isSpeechSupported();
 
@@ -184,6 +186,65 @@ export function SpeciesModal({
             <p className="text-sm leading-relaxed text-slate-800">
               {species.cousin}
             </p>
+          </section>
+
+          {/* Nature's Engineering Specs */}
+          <section
+            data-testid="modal-engineering-specs"
+            className="rounded-2xl bg-slate-50/85 border border-slate-200/80 p-3.5 space-y-2.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-slate-900 font-semibold text-sm">
+                <Wrench className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
+                <h3>Nature&apos;s Engineering</h3>
+              </div>
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 tabular-nums">
+                <Clock className="w-3.5 h-3.5 text-teal-700 shrink-0" aria-hidden="true" />
+                <span>Lineage ~{engineering.originMya} million years old</span>
+              </span>
+            </div>
+
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs sm:text-[13px]">
+              <div>
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Skeleton &amp; Heat
+                </dt>
+                <dd className="text-slate-800 mt-0.5 leading-snug">
+                  {engineering.skeleton}
+                  <span aria-hidden="true" className="mx-1.5 text-slate-300">
+                    ·
+                  </span>
+                  {engineering.thermal}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Size vs. a 9-Year-Old
+                </dt>
+                <dd className="text-slate-800 mt-0.5 leading-snug tabular-nums">
+                  <strong className="font-semibold text-slate-900">{engineering.sizeLabel}</strong>
+                  <span aria-hidden="true" className="mx-1.5 text-slate-300">
+                    ·
+                  </span>
+                  {engineering.kidComparison}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Superpower Sense
+                </dt>
+                <dd className="text-slate-800 mt-0.5 leading-snug">
+                  {engineering.superpowerSense}
+                </dd>
+              </div>
+            </dl>
+
+            {engineering.isLivingTimeCapsule && engineering.timeCapsuleNote && (
+              <p className="pt-2 border-t border-slate-200/80 text-xs text-amber-900 leading-relaxed">
+                <strong className="font-semibold">Living Time Capsule:</strong>{' '}
+                {engineering.timeCapsuleNote}
+              </p>
+            )}
           </section>
 
           {/* Compare path actions */}

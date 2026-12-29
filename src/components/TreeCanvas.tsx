@@ -45,6 +45,7 @@ import {
 } from '../utils/stageCatalog';
 import type { ActiveStagePresentation, StageCatalogMap } from '../utils/stageCatalog';
 import type { TraitHighlightResult } from '../utils/traitExplorer';
+import type { TimeMachineHighlight } from '../utils/scienceEngine';
 import {
   isSpeechSupported,
   playStageChime,
@@ -74,6 +75,7 @@ interface TreeCanvasProps {
   /** Explore mode props */
   comparison?: PathComparisonResult | null;
   traitHighlight?: TraitHighlightResult | null;
+  timeMachineHighlight?: TimeMachineHighlight | null;
   onSelectSpecies?: (species: SpeciesRecord) => void;
   /** Audio & narration toggles (muted/off by default) */
   soundEnabled?: boolean;
@@ -98,6 +100,7 @@ function getBranchRole(
   nodeId: string,
   comparison?: PathComparisonResult | null,
   traitHighlight?: TraitHighlightResult | null,
+  timeMachineHighlight?: TimeMachineHighlight | null,
 ): 'shared' | 'a' | 'b' | 'trait' | 'dimmed' | 'normal' {
   if (comparison) {
     if (comparison.sharedNodeIds.has(nodeId)) return 'shared';
@@ -108,6 +111,9 @@ function getBranchRole(
   if (traitHighlight) {
     return traitHighlight.matchingNodeIds.has(nodeId) ? 'trait' : 'dimmed';
   }
+  if (timeMachineHighlight) {
+    return timeMachineHighlight.survivingNodeIds.has(nodeId) ? 'trait' : 'dimmed';
+  }
   return 'normal';
 }
 
@@ -116,6 +122,7 @@ function getLineColor(
   comparison?: PathComparisonResult | null,
   glowNodeIds?: Set<string>,
   traitHighlight?: TraitHighlightResult | null,
+  timeMachineHighlight?: TimeMachineHighlight | null,
 ): string {
   if (comparison) {
     const role = getBranchRole(node.id, comparison);
@@ -126,6 +133,9 @@ function getLineColor(
   }
   if (traitHighlight) {
     return traitHighlight.matchingNodeIds.has(node.id) ? PRIMARY_LINE : DIMMED_LINE;
+  }
+  if (timeMachineHighlight) {
+    return timeMachineHighlight.survivingNodeIds.has(node.id) ? PRIMARY_LINE : DIMMED_LINE;
   }
   if (glowNodeIds && glowNodeIds.has(node.id)) {
     return PRIMARY_LINE;
@@ -269,6 +279,7 @@ interface BranchRowProps {
   onToggleNode: (nodeId: string) => void;
   comparison?: PathComparisonResult | null;
   traitHighlight?: TraitHighlightResult | null;
+  timeMachineHighlight?: TimeMachineHighlight | null;
   onSelectSpecies?: (species: SpeciesRecord) => void;
   placedBySlotId: Record<string, SpeciesRecord>;
   justPlacedSlotId: string | null;
@@ -294,6 +305,7 @@ function BranchRow({
   onToggleNode,
   comparison,
   traitHighlight,
+  timeMachineHighlight,
   onSelectSpecies,
   placedBySlotId,
   justPlacedSlotId,
@@ -312,9 +324,15 @@ function BranchRow({
   const isExpanded = !isLeaf && expandedIds.has(node.id);
   const isHorizontal = orientation === 'horizontal';
   const palette = node.className ? getClassPalette(node.className) : NEUTRAL_PALETTE;
-  const role = getBranchRole(node.id, comparison, traitHighlight);
+  const role = getBranchRole(node.id, comparison, traitHighlight, timeMachineHighlight);
   const isGlowing = Boolean(glowNodeIds && glowNodeIds.has(node.id));
-  const outgoingColor = getLineColor(node, comparison, glowNodeIds, traitHighlight);
+  const outgoingColor = getLineColor(
+    node,
+    comparison,
+    glowNodeIds,
+    traitHighlight,
+    timeMachineHighlight,
+  );
 
   // During the "direct lines only" animation phase, render clean stage stations + synced SVG lines
   const isLinesOnly = animPhase === 'lines';
@@ -573,15 +591,23 @@ function BranchRow({
               const isFirst = index === 0;
               const isLast = index === node.children.length - 1;
               const isOnly = node.children.length === 1;
-              const childLineColor = getLineColor(child, comparison, glowNodeIds, traitHighlight);
+              const childLineColor = getLineColor(
+                child,
+                comparison,
+                glowNodeIds,
+                traitHighlight,
+                timeMachineHighlight,
+              );
 
-              // Keep dimmed siblings' spine segments softly dimmed during path comparison or trait highlighting
+              // Keep dimmed siblings' spine segments softly dimmed during path comparison, trait, or time machine highlighting
               let leadingSpineColor = outgoingColor;
               let trailingSpineColor = outgoingColor;
-              if (comparison || traitHighlight) {
+              if (comparison || traitHighlight || timeMachineHighlight) {
                 const activeIndices = node.children
                   .map((c, idx) =>
-                    getBranchRole(c.id, comparison, traitHighlight) !== 'dimmed' ? idx : -1,
+                    getBranchRole(c.id, comparison, traitHighlight, timeMachineHighlight) !== 'dimmed'
+                      ? idx
+                      : -1,
                   )
                   .filter((idx) => idx >= 0);
                 if (activeIndices.length === 0) {
@@ -668,6 +694,7 @@ function BranchRow({
                     onToggleNode={onToggleNode}
                     comparison={comparison}
                     traitHighlight={traitHighlight}
+                    timeMachineHighlight={timeMachineHighlight}
                     onSelectSpecies={onSelectSpecies}
                     placedBySlotId={placedBySlotId}
                     justPlacedSlotId={justPlacedSlotId}
@@ -707,6 +734,7 @@ export function TreeCanvas({
   animateTrigger = 0,
   comparison = null,
   traitHighlight = null,
+  timeMachineHighlight = null,
   onSelectSpecies,
   soundEnabled = false,
   onToggleSound,
@@ -1617,6 +1645,7 @@ export function TreeCanvas({
               onToggleNode={onToggleNode}
               comparison={comparison}
               traitHighlight={traitHighlight}
+              timeMachineHighlight={timeMachineHighlight}
               onSelectSpecies={onSelectSpecies}
               placedBySlotId={placedBySlotId}
               justPlacedSlotId={justPlacedSlotId}
