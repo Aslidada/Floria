@@ -6,12 +6,15 @@ import type { SpeciesRecord } from '../types/species';
 import {
   SKETCHBOOK_COMICS,
   canComparePair,
+  clampGalleryIndex,
   filterComicsBySeries,
   getOriginalTabLabel,
   getSeriesCounts,
   hasColorComic,
   hasOriginalSketch,
   resolveRelatedSpecies,
+  shouldHandleGalleryArrowKey,
+  stepGalleryIndex,
 } from './sketchbookComics';
 
 const speciesJsonPath = path.resolve(process.cwd(), 'public/species.json');
@@ -83,4 +86,26 @@ test('all 20 cropped original sketch assets exist under public/assets/comics/', 
     );
     assert.equal(fs.existsSync(diskPath), true, `Missing original sketch image at ${diskPath}`);
   }
+});
+
+test('stepGalleryIndex and clampGalleryIndex navigate and wrap around cleanly', () => {
+  assert.equal(clampGalleryIndex(-5, 20), 0);
+  assert.equal(clampGalleryIndex(25, 20), 19);
+  assert.equal(clampGalleryIndex(4, 0), 0);
+
+  assert.equal(stepGalleryIndex(0, 1, 20), 1);
+  assert.equal(stepGalleryIndex(19, 1, 20), 0);
+  assert.equal(stepGalleryIndex(0, -1, 20), 19);
+  assert.equal(stepGalleryIndex(5, -1, 7), 4);
+  assert.equal(stepGalleryIndex(0, 1, 0), 0);
+});
+
+test('shouldHandleGalleryArrowKey ignores form inputs and editable fields', () => {
+  assert.equal(shouldHandleGalleryArrowKey(null), true);
+  assert.equal(shouldHandleGalleryArrowKey({ tagName: 'BUTTON' }), true);
+  assert.equal(shouldHandleGalleryArrowKey({ tagName: 'BODY' }), true);
+  assert.equal(shouldHandleGalleryArrowKey({ tagName: 'INPUT' }), false);
+  assert.equal(shouldHandleGalleryArrowKey({ tagName: 'textarea' }), false);
+  assert.equal(shouldHandleGalleryArrowKey({ tagName: 'SELECT' }), false);
+  assert.equal(shouldHandleGalleryArrowKey({ tagName: 'DIV', isContentEditable: true }), false);
 });

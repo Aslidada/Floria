@@ -668,3 +668,28 @@ export function canComparePair(
   const ids = new Set(speciesList.map((s) => s.id));
   return ids.has(pair[0]) && ids.has(pair[1]);
 }
+
+export function clampGalleryIndex(index: number, total: number): number {
+  if (total <= 0) return 0;
+  if (index < 0) return 0;
+  if (index >= total) return total - 1;
+  return index;
+}
+
+export function stepGalleryIndex(currentIndex: number, delta: -1 | 1, total: number): number {
+  if (total <= 0) return 0;
+  const safeCurrent = clampGalleryIndex(currentIndex, total);
+  return (safeCurrent + delta + total) % total;
+}
+
+export function shouldHandleGalleryArrowKey(
+  target: { tagName?: string; isContentEditable?: boolean } | null | undefined,
+): boolean {
+  if (!target) return true;
+  if (target.isContentEditable) return false;
+  const tag = target.tagName?.toUpperCase();
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+    return false;
+  }
+  return true;
+}
