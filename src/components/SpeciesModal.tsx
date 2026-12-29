@@ -1,0 +1,209 @@
+import { useEffect, useRef } from 'react';
+import { X, Compass, MapPin, Sparkles, GitFork } from 'lucide-react';
+import type { SpeciesRecord } from '../types/species';
+import { getClassPalette } from '../utils/classColors';
+import { formatLatinName, getSpeciesPathLadder } from '../utils/taxonomy';
+import { SpeciesPortrait } from './SpeciesPortrait';
+
+interface SpeciesModalProps {
+  species: SpeciesRecord | null;
+  compareFirstAnimal: SpeciesRecord | null;
+  onClose: () => void;
+  onStartPath: (species: SpeciesRecord) => void;
+  onFinishPath: (species: SpeciesRecord) => void;
+}
+
+export function SpeciesModal({
+  species,
+  compareFirstAnimal,
+  onClose,
+  onStartPath,
+  onFinishPath,
+}: SpeciesModalProps) {
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!species) return;
+    closeButtonRef.current?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [species, onClose]);
+
+  if (!species) return null;
+
+  const palette = getClassPalette(species.class);
+  const ladder = getSpeciesPathLadder(species);
+  const canFinishPath = Boolean(compareFirstAnimal && compareFirstAnimal.id !== species.id);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/45 backdrop-blur-[2px]"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="species-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white shadow-2xl border border-slate-200/80 animate-slot-pop">
+        {/* Close button */}
+        <button
+          ref={closeButtonRef}
+          type="button"
+          onClick={onClose}
+          aria-label="Close animal card"
+          className="absolute top-4 right-4 z-10 inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/95 text-slate-700 border border-slate-200 shadow-sm hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors cursor-pointer"
+        >
+          <X className="w-5 h-5" aria-hidden="true" />
+        </button>
+
+        {/* Top hero illustration / photo */}
+        <div
+          className="p-4 sm:p-5 pb-3"
+          style={{
+            background: `linear-gradient(180deg, ${palette.hexBg} 0%, #FFFFFF 100%)`,
+          }}
+        >
+          <SpeciesPortrait species={species} size="lg" className="shadow-sm border border-white/80" />
+
+          <div className="mt-3 pr-2">
+            <h2
+              id="species-modal-title"
+              className="font-display text-2xl sm:text-[28px] font-semibold text-slate-900 leading-tight"
+            >
+              {species.name}
+            </h2>
+            <p className="font-display italic text-base sm:text-lg text-slate-600 mt-0.5">
+              {formatLatinName(species)}
+            </p>
+            <div className="mt-2 flex items-center gap-2 text-sm text-slate-700">
+              <MapPin className="w-4 h-4 shrink-0 text-teal-700" aria-hidden="true" />
+              <span>
+                <span className="font-medium text-slate-900">Habitat:</span> {species.habitat}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="px-4 sm:px-5 pb-5 space-y-3.5">
+          {/* Highlighted Path Ladder */}
+          <section aria-label="Taxonomic path">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">
+              Branch on the Tree of Life
+            </h3>
+            <ol className="flex flex-wrap items-center gap-1">
+              {ladder.map((step, index) => {
+                const isClassOrDeeper = index >= 3;
+                return (
+                  <li key={step.rank} className="flex items-center gap-1">
+                    <div
+                      className={`px-2 py-1 rounded-xl border text-xs leading-tight ${
+                        isClassOrDeeper
+                          ? `${palette.bg} ${palette.border} ${palette.text}`
+                          : 'bg-slate-50 border-slate-200 text-slate-800'
+                      }`}
+                    >
+                      <span className="block rank-small-caps text-[10px] opacity-75">
+                        {step.rankLabel}
+                      </span>
+                      <span className={`font-semibold ${step.italic ? 'italic font-display' : ''}`}>
+                        {step.value}
+                      </span>
+                    </div>
+                    {index < ladder.length - 1 && (
+                      <span className="text-slate-400 text-xs select-none" aria-hidden="true">
+                        →
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+
+          {/* Signature Clues */}
+          <section className="rounded-2xl bg-[#F6FAF8] border border-teal-100 p-3.5">
+            <div className="flex items-center gap-2 text-teal-900 font-semibold text-sm mb-1">
+              <Compass className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
+              <h3>Signature Clues</h3>
+            </div>
+            <p className="text-sm leading-relaxed text-slate-700">
+              {species.clues}
+            </p>
+          </section>
+
+          {/* Surprising Cousin */}
+          <section
+            className="rounded-2xl border p-3.5"
+            style={{
+              backgroundColor: `${palette.hexBg}66`,
+              borderColor: `${palette.hexAccent}40`,
+            }}
+          >
+            <div className="flex items-center gap-2 font-semibold text-sm mb-1" style={{ color: palette.hexInk }}>
+              <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <h3>Surprising Cousin</h3>
+            </div>
+            <p className="text-sm leading-relaxed text-slate-800">
+              {species.cousin}
+            </p>
+          </section>
+
+          {/* Compare path actions */}
+          <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {canFinishPath && compareFirstAnimal ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onFinishPath(species)}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors cursor-pointer"
+                  >
+                    <GitFork className="w-4 h-4" aria-hidden="true" />
+                    <span>Highlight path with {compareFirstAnimal.name}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onStartPath(species)}
+                    className="inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl bg-slate-100 text-slate-800 text-sm font-medium hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors cursor-pointer"
+                  >
+                    Start new path from here
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onStartPath(species)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors cursor-pointer"
+                >
+                  <GitFork className="w-4 h-4" aria-hidden="true" />
+                  <span>
+                    {compareFirstAnimal?.id === species.id
+                      ? 'Selected as first animal — pick a second'
+                      : 'Start a path from this animal'}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

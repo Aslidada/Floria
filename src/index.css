@@ -1,0 +1,146 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #f6f9f7;
+    color: #1d2d2a;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.rank-small-caps {
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.06em;
+}
+
+.tree-canvas-dots {
+  background-color: #fafcfa;
+  background-image: radial-gradient(rgba(15, 118, 110, 0.11) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+@keyframes branchFadeIn {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slotPopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes sparkleBurst {
+  0% {
+    opacity: 0;
+    transform: scale(0.5) translateY(4px);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.15) translateY(-6px);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35) translateY(-18px);
+  }
+}
+
+@keyframes cardBloom {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes dotPulseIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes activeStepRing {
+  0% {
+    opacity: 0.75;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+.animate-branch-in {
+  animation: branchFadeIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-slot-pop {
+  animation: slotPopIn 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-sparkle-burst {
+  animation: sparkleBurst 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-card-bloom {
+  animation: cardBloom 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-dot-in {
+  animation: dotPulseIn 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-step-ring {
+  animation: activeStepRing 820ms cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-branch-in,
+  .animate-slot-pop,
+  .animate-sparkle-burst,
+  .animate-card-bloom,
+  .animate-dot-in,
+  .animate-step-ring {
+    animation: none;
+  }
+}

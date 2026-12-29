@@ -1,0 +1,446 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Shuffle,
+  RotateCcw,
+  ChevronsUpDown,
+  Sparkles,
+  BookOpen,
+  PartyPopper,
+  Info,
+  CheckCircle2,
+} from 'lucide-react';
+import type { SpeciesRecord, TreeNode } from '../types/species';
+import {
+  buildTaxonomyTree,
+  evaluateBuildPlacement,
+  getAllExpandableNodeIds,
+  pickBuildRound,
+  ROOT_ID,
+} from '../utils/taxonomy';
+import type { AnimationSpeed } from '../utils/taxonomy';
+import { SpeciesPortrait } from './SpeciesPortrait';
+import { TreeCanvas } from './TreeCanvas';
+import type { TreeOrientation } from './TreeCanvas';
+
+interface BuildViewProps {
+  allSpecies: SpeciesRecord[];
+  orientation: TreeOrientation;
+  onOrientationChange: (next: TreeOrientation) => void;
+  animationSpeed: AnimationSpeed;
+  onAnimationSpeedChange: (speed: AnimationSpeed) => void;
+  onOpenSpecies: (species: SpeciesRecord) => void;
+}
+
+interface WhyItFitsState {
+  animal: SpeciesRecord;
+  breadcrumbs: string[];
+  firstClueSentence: string;
+}
+
+export function BuildView({
+  allSpecies,
+  orientation,
+  onOrientationChange,
+  animationSpeed,
+  onAnimationSpeedChange,
+  onOpenSpecies,
+}: BuildViewProps) {
+  const [isDealing, setIsDealing] = useState(true);
+  const [roundSpecies, setRoundSpecies] = useState<SpeciesRecord[]>([]);
+  const [trayOrder, setTrayOrder] = useState<SpeciesRecord[]>([]);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  const [zoom, setZoom] = useState(100);
+  const [buildAnimTrigger, setBuildAnimTrigger] = useState(0);
+
+  // Maps leaf slot nodeId -> placed SpeciesRecord
+  const [placedBySlotId, setPlacedBySlotId] = useState<Record<string, SpeciesRecord>>({});
+  const [selectedSpeciesId, setSelectedSpeciesId] = useState<string | null>(null);
+  const [justPlacedSlotId, setJustPlacedSlotId] = useState<string | null>(null);
+  const [glowNodeIds, setGlowNodeIds] = useState<Set<string>>(new Set());
+  const [whyItFits, setWhyItFits] = useState<WhyItFitsState | null>(null);
+  const [gentleHint, setGentleHint] = useState<string | null>(null);
+
+  const miniTree = useMemo(() => buildTaxonomyTree(roundSpecies), [roundSpecies]);
+  const allExpandableIds = useMemo(() => getAllExpandableNodeIds(miniTree), [miniTree]);
+  const isAllExpanded = allExpandableIds.size > 0 && expandedIds.size >= allExpandableIds.size;
+
+  const dealFreshRound = useCallback(() => {
+    setIsDealing(true);
+    const deal = pickBuildRound(allSpecies);
+    const nextTree = buildTaxonomyTree(deal.roundSpecies);
+    setRoundSpecies(deal.roundSpecies);
+    setTrayOrder(deal.trayOrder);
+    setExpandedIds(getAllExpandableNodeIds(nextTree));
+    setPlacedBySlotId({});
+    setSelectedSpeciesId(null);
+    setJustPlacedSlotId(null);
+    setGlowNodeIds(new Set());
+    setWhyItFits(null);
+    setGentleHint(null);
+    setZoom(100);
+    setBuildAnimTrigger((c) => c + 1);
+    setIsDealing(false);
+  }, [allSpecies]);
+
+  // Perform the first random pick strictly after mount (shows skeleton first, avoids hydration mismatch)
+  useEffect(() => {
+    if (allSpecies.length === 0) {
+      setIsDealing(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      dealFreshRound();
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [allSpecies, dealFreshRound]);
+
+  // Clear sparkle burst flag after animation settles
+  useEffect(() => {
+    if (!justPlacedSlotId) return;
+    const timer = window.setTimeout(() => {
+      setJustPlacedSlotId(null);
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [justPlacedSlotId]);
+
+  const placedSpeciesIds = useMemo(
+    () => new Set(Object.values(placedBySlotId).map((s) => s.id)),
+    [placedBySlotId],
+  );
+
+  const remainingTrayCards = useMemo(
+    () => trayOrder.filter((s) => !placedSpeciesIds.has(s.id)),
+    [trayOrder, placedSpeciesIds],
+  );
+
+  const placedCount = placedSpeciesIds.size;
+  const totalInRound = roundSpecies.length;
+  const isRoundComplete = !isDealing && totalInRound > 0 && placedCount === totalInRound;
+
+  const handleToggleNode = (nodeId: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(nodeId)) {
+        next.delete(nodeId);
+      } else {
+        next.add(nodeId);
+      }
+      return next;
+    });
+  };
+
+  const handleExpandAll = () => {
+    setExpandedIds(new Set(allExpandableIds));
+  };
+
+  const handleCollapseAll = () => {
+    setExpandedIds(new Set([ROOT_ID]));
+  };
+
+  const handleResetTree = () => {
+    setPlacedBySlotId({});
+    setSelectedSpeciesId(null);
+    setJustPlacedSlotId(null);
+    setGlowNodeIds(new Set());
+    setWhyItFits(null);
+    setGentleHint(null);
+    setExpandedIds(new Set(allExpandableIds));
+    setZoom(100);
+  };
+
+  const handleAttemptSlotPlace = (
+    slotId: string,
+    familyNode: TreeNode,
+    droppedSpeciesId?: string,
+  ) => {
+    if (placedBySlotId[slotId]) return;
+
+    const candidateId = droppedSpeciesId ?? selectedSpeciesId;
+    if (!candidateId) {
+      setGentleHint('Choose an animal card below first, then tap an open branch.');
+      setWhyItFits(null);
+      return;
+    }
+
+    const animal = roundSpecies.find((s) => s.id === candidateId);
+    if (!animal || placedSpeciesIds.has(animal.id)) {
+      return;
+    }
+
+    const evaluation = evaluateBuildPlacement(animal, familyNode);
+
+    if (evaluation.isCorrect) {
+      setPlacedBySlotId((prev) => ({ ...prev, [slotId]: animal }));
+      setJustPlacedSlotId(slotId);
+      setSelectedSpeciesId(null);
+      setGentleHint(null);
+      setWhyItFits({
+        animal,
+        breadcrumbs: evaluation.pathBreadcrumbs ?? [],
+        firstClueSentence: evaluation.firstClueSentence ?? '',
+      });
+      setGlowNodeIds(new Set([...(evaluation.glowNodeIds ?? []), slotId]));
+    } else {
+      setGentleHint(evaluation.message);
+      setWhyItFits(null);
+    }
+  };
+
+  const selectedAnimal = useMemo(
+    () => remainingTrayCards.find((c) => c.id === selectedSpeciesId) ?? null,
+    [remainingTrayCards, selectedSpeciesId],
+  );
+
+  if (isDealing) {
+    return (
+      <div className="space-y-4" aria-busy="true" aria-label="Dealing a fresh branch round">
+        <div className="rounded-2xl bg-white border border-slate-200 p-4 flex items-center justify-between gap-3">
+          <div className="h-6 w-40 rounded-lg bg-slate-200/80 animate-pulse" />
+          <div className="flex items-center gap-2">
+            <div className="h-10 w-28 rounded-xl bg-slate-200/80 animate-pulse" />
+            <div className="h-10 w-36 rounded-xl bg-teal-100/80 animate-pulse" />
+          </div>
+        </div>
+        <div className="rounded-3xl bg-white border border-slate-200 p-8 min-h-[360px] flex items-center gap-6 overflow-hidden">
+          <div className="w-[160px] h-[68px] rounded-2xl bg-teal-100/80 animate-pulse shrink-0" />
+          <div className="space-y-3">
+            <div className="w-[160px] h-[68px] rounded-2xl bg-amber-100/70 animate-pulse" />
+            <div className="w-[160px] h-[68px] rounded-2xl bg-sky-100/70 animate-pulse" />
+            <div className="w-[160px] h-[68px] rounded-2xl bg-emerald-100/70 animate-pulse" />
+          </div>
+          <div className="space-y-3 hidden sm:block">
+            <div className="w-[208px] h-[68px] rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 animate-pulse" />
+            <div className="w-[208px] h-[68px] rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 animate-pulse" />
+          </div>
+        </div>
+        <div className="rounded-2xl bg-white border border-slate-200 p-4 flex gap-3 overflow-hidden">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="w-[128px] h-[148px] rounded-2xl bg-slate-100 animate-pulse shrink-0"
+            />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4 pb-4">
+      {/* Build Controls Bar */}
+      <section
+        aria-label="Build controls"
+        className="rounded-2xl bg-white border border-slate-200/90 p-4 shadow-xs flex flex-wrap items-center justify-between gap-3"
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <div
+            data-testid="build-progress-badge"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-teal-50 border border-teal-200/90 text-teal-900 text-sm font-semibold tabular-nums"
+          >
+            <CheckCircle2 className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
+            <span>
+              {placedCount} of {totalInRound} placed
+            </span>
+          </div>
+          <p className="text-sm text-slate-600">
+            Drag an animal card onto its matching Family branch, or tap a card and tap an open slot.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={isAllExpanded ? handleCollapseAll : handleExpandAll}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 h-11 rounded-xl border border-slate-200 bg-slate-50/80 text-slate-800 text-sm font-medium hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <ChevronsUpDown className="w-4 h-4 text-slate-600" aria-hidden="true" />
+            <span>{isAllExpanded ? 'Collapse all' : 'Expand all'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleResetTree}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 h-11 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4 text-slate-500" aria-hidden="true" />
+            <span>Reset tree</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={dealFreshRound}
+            className="inline-flex items-center justify-center gap-1.5 px-4 h-11 rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Shuffle className="w-4 h-4" aria-hidden="true" />
+            <span>New random round</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Completion celebration panel */}
+      {isRoundComplete && (
+        <section
+          role="status"
+          aria-live="polite"
+          className="rounded-3xl bg-gradient-to-r from-teal-50 via-emerald-50/80 to-amber-50/80 border border-teal-200 p-5 sm:p-6 shadow-xs animate-slot-pop"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5">
+              <div className="w-12 h-12 rounded-2xl bg-teal-700 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <PartyPopper className="w-6 h-6" aria-hidden="true" />
+              </div>
+              <div>
+                <h2 className="font-display text-xl sm:text-2xl font-semibold text-teal-950">
+                  The whole branch is built!
+                </h2>
+                <p className="text-sm sm:text-[15px] text-slate-700 mt-1">
+                  Every animal found its family home on the tree. Tap any placed animal to read its full card, or deal a brand-new set of 10!
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={dealFreshRound}
+              className="inline-flex items-center justify-center gap-2 px-5 h-11 rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Shuffle className="w-4 h-4" aria-hidden="true" />
+              <span>New random round</span>
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Gentle Hint OR "Why it fits here" Panel */}
+      {gentleHint && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-2xl bg-amber-50/95 border border-amber-200 px-4 py-3.5 flex items-start gap-3 text-amber-950 animate-branch-in"
+        >
+          <Info className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <p className="text-sm sm:text-[15px] leading-relaxed">{gentleHint}</p>
+        </div>
+      )}
+
+      {whyItFits && (
+        <section
+          role="status"
+          aria-live="polite"
+          aria-label="Why it fits here"
+          className="rounded-2xl bg-gradient-to-r from-teal-50/95 to-emerald-50/70 border border-teal-200 px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-branch-in"
+        >
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-teal-900 font-semibold text-sm">
+              <Sparkles className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
+              <span>Why {whyItFits.animal.name} fits here</span>
+            </div>
+            <p className="text-xs font-medium text-teal-800">
+              {whyItFits.breadcrumbs.join(' › ')}
+            </p>
+            <p className="text-sm text-slate-700 leading-relaxed">
+              {whyItFits.firstClueSentence}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onOpenSpecies(whyItFits.animal)}
+            className="inline-flex items-center justify-center gap-1.5 px-4 h-11 rounded-xl bg-white border border-teal-300 text-teal-900 text-sm font-semibold hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <BookOpen className="w-4 h-4 text-teal-700" aria-hidden="true" />
+            <span>Read full card</span>
+          </button>
+        </section>
+      )}
+
+      {/* Mini-tree canvas */}
+      <TreeCanvas
+        root={miniTree}
+        mode="build"
+        orientation={orientation}
+        onOrientationChange={onOrientationChange}
+        expandedIds={expandedIds}
+        onToggleNode={handleToggleNode}
+        zoom={zoom}
+        onZoomChange={setZoom}
+        animationSpeed={animationSpeed}
+        onAnimationSpeedChange={onAnimationSpeedChange}
+        animateTrigger={buildAnimTrigger}
+        onSelectSpecies={onOpenSpecies}
+        placedBySlotId={placedBySlotId}
+        justPlacedSlotId={justPlacedSlotId}
+        glowNodeIds={glowNodeIds}
+        selectedTraySpeciesId={selectedSpeciesId}
+        onAttemptSlotPlace={handleAttemptSlotPlace}
+        canvasHint={
+          selectedAnimal
+            ? `Selected: ${selectedAnimal.name} — tap an Open branch slot to place it`
+            : 'Drag or tap a card below, then place it on an Open branch slot'
+        }
+      />
+
+      {/* Sticky Bottom Animal Card Tray (NO taxonomy shown on cards!) */}
+      {remainingTrayCards.length > 0 && (
+        <section
+          aria-label="Animal cards tray"
+          className="sticky bottom-2 z-20 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/95 shadow-lg px-3 py-2 sm:px-3.5 sm:py-2.5"
+        >
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <span className="text-xs font-semibold text-slate-700">
+              Animals to place ({remainingTrayCards.length})
+            </span>
+            {selectedAnimal ? (
+              <span className="text-xs font-medium text-teal-800 truncate">
+                Picked: <strong>{selectedAnimal.name}</strong> — tap an Open branch
+              </span>
+            ) : (
+              <span className="text-xs text-slate-500 hidden sm:inline">
+                Drag a card or select with tap / Enter / Space
+              </span>
+            )}
+          </div>
+
+          <div
+            className="flex flex-row gap-2 overflow-x-auto pb-0.5 pt-0.5"
+            data-testid="animal-card-tray"
+          >
+            {remainingTrayCards.map((animal) => {
+              const isSelected = selectedSpeciesId === animal.id;
+              return (
+                <button
+                  key={animal.id}
+                  type="button"
+                  draggable
+                  aria-pressed={isSelected}
+                  data-testid={`tray-card-${animal.id}`}
+                  onClick={() => {
+                    setSelectedSpeciesId((prev) => (prev === animal.id ? null : animal.id));
+                    setGentleHint(null);
+                  }}
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData('text/plain', animal.id);
+                    e.dataTransfer.effectAllowed = 'move';
+                    setSelectedSpeciesId(animal.id);
+                  }}
+                  className={`w-[128px] shrink-0 rounded-2xl border p-1.5 sm:p-2 text-left transition-all duration-150 cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 ${
+                    isSelected
+                      ? 'border-teal-600 bg-teal-50/90 ring-2 ring-teal-500/35 -translate-y-0.5 shadow-sm'
+                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
+                  }`}
+                >
+                  <SpeciesPortrait species={animal} size="md" className="h-[54px] sm:h-[66px] mb-1.5" />
+                  <span className="block text-xs font-semibold text-slate-900 leading-snug truncate">
+                    {animal.name}
+                  </span>
+                  <span className="block text-[11px] text-slate-600 leading-tight mt-0.5 line-clamp-2">
+                    {animal.habitat}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
