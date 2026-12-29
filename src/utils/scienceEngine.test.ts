@@ -6,6 +6,7 @@ import type { SpeciesRecord } from '../types/species';
 import { buildTaxonomyTree } from './taxonomy';
 import {
   computeTimeMachineHighlight,
+  computeTrueSizeScale,
   estimateDivergenceAge,
   getSpeciesEngineeringProfile,
   SURPRISING_COUSIN_PAIRS,
@@ -97,4 +98,31 @@ test('computeTimeMachineHighlight shrinks surviving lineages monotonically back 
   assert.ok(dino.survivingSpeciesIds.has('saltwater-crocodile'));
   assert.ok(dino.survivingSpeciesIds.has('platypus'));
   assert.equal(dino.survivingSpeciesIds.has('orca'), false);
+});
+
+test('computeTrueSizeScale uses true linear proportions, calibrated ruler ticks, and everyday references', () => {
+  const orca = byId.get('orca')!;
+  const hippo = byId.get('hippopotamus')!;
+  const whale = byId.get('blue-whale')!;
+  const tardigrade = byId.get('tardigrade')!;
+
+  const orcaHippo = computeTrueSizeScale(orca, hippo);
+  // True linear ratio: Orca (8 m) must be exactly 2x Hippo (4 m) on the bar
+  assert.equal(Math.round((orcaHippo.pctA / orcaHippo.pctB) * 10) / 10, 2);
+  assert.match(orcaHippo.ratioHeadline, /2× longer/);
+  assert.ok(orcaHippo.ticks.length >= 4);
+  assert.equal(orcaHippo.ticks[0].label, '0');
+  assert.ok(orcaHippo.reference && orcaHippo.reference.meters > 0);
+
+  // Extreme scale gap flags tiny animal cleanly without breaking linear ruler
+  const extreme = computeTrueSizeScale(whale, tardigrade);
+  assert.equal(extreme.isTinyA, false);
+  assert.equal(extreme.isTinyB, true);
+  assert.match(extreme.ratioHeadline, /longer than/);
+
+  // Confirm no 9-year-old wording remains in everyday descriptions
+  for (const sp of realSpecies) {
+    const profile = getSpeciesEngineeringProfile(sp);
+    assert.ok(!/9-year-old/i.test(profile.kidComparison), `unexpected 9-year-old copy on ${sp.name}`);
+  }
 });

@@ -219,7 +219,7 @@ export function SpeciesModal({
               </div>
               <div>
                 <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  Size vs. a 9-Year-Old
+                  Typical Size
                 </dt>
                 <dd className="text-slate-800 mt-0.5 leading-snug tabular-nums">
                   <strong className="font-semibold text-slate-900">{engineering.sizeLabel}</strong>

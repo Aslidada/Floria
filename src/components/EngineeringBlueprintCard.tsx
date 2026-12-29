@@ -1,10 +1,22 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Clock, Ruler, Wrench } from 'lucide-react';
+import {
+  Bike,
+  Bus,
+  Car,
+  ChevronDown,
+  ChevronUp,
+  Circle,
+  Clock,
+  Ruler,
+  Wrench,
+} from 'lucide-react';
 import type { SpeciesRecord } from '../types/species';
 import {
+  computeTrueSizeScale,
   estimateDivergenceAge,
   getSpeciesEngineeringProfile,
 } from '../utils/scienceEngine';
+import type { EverydayReference } from '../utils/scienceEngine';
 import { SpeciesPortrait } from './SpeciesPortrait';
 
 interface EngineeringBlueprintCardProps {
@@ -13,18 +25,11 @@ interface EngineeringBlueprintCardProps {
   onOpenSpecies?: (species: SpeciesRecord) => void;
 }
 
-const NINE_YEAR_OLD_HEIGHT_M = 1.35;
-
-/**
- * Smooth log-scale percentage mapper across [0.0005 m (tardigrade), 27 m (blue whale)]
- * so both tiny and colossal animals stay clearly visible and accurately ordered on the scale bar.
- */
-function sizeToBarPercent(meters: number): number {
-  const minLog = Math.log10(0.0005);
-  const maxLog = Math.log10(30);
-  const clamped = Math.max(0.0005, Math.min(30, meters));
-  const ratio = (Math.log10(clamped) - minLog) / (maxLog - minLog);
-  return Math.max(5, Math.min(100, Math.round(ratio * 100)));
+function ReferenceIcon({ id }: { id: EverydayReference['id'] }) {
+  if (id === 'bus') return <Bus className="w-3.5 h-3.5 text-teal-700 shrink-0" aria-hidden="true" />;
+  if (id === 'car') return <Car className="w-3.5 h-3.5 text-teal-700 shrink-0" aria-hidden="true" />;
+  if (id === 'bicycle') return <Bike className="w-3.5 h-3.5 text-teal-700 shrink-0" aria-hidden="true" />;
+  return <Circle className="w-3 h-3 text-teal-700 shrink-0" aria-hidden="true" />;
 }
 
 export function EngineeringBlueprintCard({
@@ -40,10 +45,10 @@ export function EngineeringBlueprintCard({
   );
   const profileA = useMemo(() => getSpeciesEngineeringProfile(speciesA), [speciesA]);
   const profileB = useMemo(() => getSpeciesEngineeringProfile(speciesB), [speciesB]);
-
-  const kidBarPct = sizeToBarPercent(NINE_YEAR_OLD_HEIGHT_M);
-  const barAPct = sizeToBarPercent(profileA.lengthMeters);
-  const barBPct = sizeToBarPercent(profileB.lengthMeters);
+  const sizeScale = useMemo(
+    () => computeTrueSizeScale(speciesA, speciesB),
+    [speciesA, speciesB],
+  );
 
   const specRows: Array<{ label: string; valueA: string; valueB: string }> = [
     { label: 'Skeleton', valueA: profileA.skeleton, valueB: profileB.skeleton },
@@ -189,20 +194,26 @@ export function EngineeringBlueprintCard({
             ))}
           </dl>
 
-          {/* Proportional Size Scale vs. a 9-Year-Old */}
-          <div className="pt-3 border-t border-slate-100 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* True-to-Scale Linear Size Comparison */}
+          <div
+            data-testid="true-size-scale"
+            className="pt-3 border-t border-slate-100 space-y-2.5"
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                 <Ruler className="w-3.5 h-3.5 text-teal-700 shrink-0" aria-hidden="true" />
-                <span>Size Scale vs. a 9-Year-Old Explorer (1.35 m / 4.4 ft)</span>
+                <span>True-to-Scale Size Comparison</span>
               </span>
-              <span className="text-[11px] text-slate-500">
-                Log scale from 0.5 mm to 30 m
+              <span
+                data-testid="size-ratio-headline"
+                className="text-xs font-semibold text-teal-900 tabular-nums"
+              >
+                {sizeScale.ratioHeadline}
               </span>
             </div>
 
-            <div className="space-y-2">
-              {/* Species A bar */}
+            <div className="rounded-xl bg-[#F8FBFA] border border-slate-200/80 p-3 sm:p-3.5 space-y-3">
+              {/* Animal A true-proportion bar */}
               <div className="space-y-1">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
                   <span className="font-semibold text-amber-950">{speciesA.name}</span>
@@ -214,41 +225,30 @@ export function EngineeringBlueprintCard({
                     {profileA.kidComparison}
                   </span>
                 </div>
-                <div className="relative h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                <div className="relative h-4 rounded-lg bg-slate-200/65 overflow-hidden flex items-center">
+                  {/* Subtle vertical grid guides matching ruler ticks */}
+                  {sizeScale.ticks.slice(1, -1).map((tick) => (
+                    <span
+                      key={tick.label}
+                      className="pointer-events-none absolute top-0 bottom-0 w-px bg-white/80"
+                      style={{ left: `${tick.pct}%` }}
+                      aria-hidden="true"
+                    />
+                  ))}
                   <div
-                    className="h-full rounded-full bg-amber-500 transition-all duration-300"
-                    style={{ width: `${barAPct}%` }}
+                    data-testid="size-bar-a"
+                    className="relative h-full rounded-lg bg-amber-500 transition-all duration-300"
+                    style={{ width: sizeScale.isTinyA ? '6px' : `${sizeScale.pctA}%` }}
                   />
-                  <div
-                    className="absolute top-0 bottom-0 w-0.5 bg-teal-700/75"
-                    style={{ left: `${kidBarPct}%` }}
-                    title="9-year-old height (1.35 m)"
-                    aria-hidden="true"
-                  />
-                </div>
-              </div>
-
-              {/* 9-year-old explorer reference bar */}
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
-                  <span className="font-semibold text-teal-900">9-Year-Old Explorer</span>
-                  <span className="text-slate-600 tabular-nums">
-                    <strong className="text-teal-900">1.35 m (4.4 ft)</strong>
-                    <span aria-hidden="true" className="mx-1.5 text-slate-300">
-                      ·
+                  {sizeScale.isTinyA && (
+                    <span className="ml-2 text-[11px] font-medium text-amber-900 whitespace-nowrap">
+                      Too tiny to see at true scale!
                     </span>
-                    Your yardstick on the Tree of Life
-                  </span>
-                </div>
-                <div className="relative h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-teal-600"
-                    style={{ width: `${kidBarPct}%` }}
-                  />
+                  )}
                 </div>
               </div>
 
-              {/* Species B bar */}
+              {/* Animal B true-proportion bar */}
               <div className="space-y-1">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
                   <span className="font-semibold text-indigo-950">{speciesB.name}</span>
@@ -260,17 +260,86 @@ export function EngineeringBlueprintCard({
                     {profileB.kidComparison}
                   </span>
                 </div>
-                <div className="relative h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                <div className="relative h-4 rounded-lg bg-slate-200/65 overflow-hidden flex items-center">
+                  {sizeScale.ticks.slice(1, -1).map((tick) => (
+                    <span
+                      key={tick.label}
+                      className="pointer-events-none absolute top-0 bottom-0 w-px bg-white/80"
+                      style={{ left: `${tick.pct}%` }}
+                      aria-hidden="true"
+                    />
+                  ))}
                   <div
-                    className="h-full rounded-full bg-indigo-500 transition-all duration-300"
-                    style={{ width: `${barBPct}%` }}
+                    data-testid="size-bar-b"
+                    className="relative h-full rounded-lg bg-indigo-500 transition-all duration-300"
+                    style={{ width: sizeScale.isTinyB ? '6px' : `${sizeScale.pctB}%` }}
                   />
-                  <div
-                    className="absolute top-0 bottom-0 w-0.5 bg-teal-700/75"
-                    style={{ left: `${kidBarPct}%` }}
-                    title="9-year-old height (1.35 m)"
-                    aria-hidden="true"
-                  />
+                  {sizeScale.isTinyB && (
+                    <span className="ml-2 text-[11px] font-medium text-indigo-900 whitespace-nowrap">
+                      Too tiny to see at true scale!
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Scale-matched Everyday Reference Object on the exact same linear ruler */}
+              {sizeScale.reference && (
+                <div className="space-y-1 pt-0.5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-teal-900">
+                      <ReferenceIcon id={sizeScale.reference.id} />
+                      <span>Everyday scale: {sizeScale.reference.label}</span>
+                    </span>
+                    <span className="text-slate-600 font-medium tabular-nums">
+                      {sizeScale.reference.sizeLabel}
+                    </span>
+                  </div>
+                  <div className="relative h-2.5 rounded-full bg-slate-200/60 overflow-hidden">
+                    {sizeScale.ticks.slice(1, -1).map((tick) => (
+                      <span
+                        key={tick.label}
+                        className="pointer-events-none absolute top-0 bottom-0 w-px bg-white/80"
+                        style={{ left: `${tick.pct}%` }}
+                        aria-hidden="true"
+                      />
+                    ))}
+                    <div
+                      className="relative h-full rounded-full bg-teal-600/80 transition-all duration-300"
+                      style={{
+                        width: sizeScale.reference.isTiny
+                          ? '6px'
+                          : `${sizeScale.reference.pct}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Calibrated Ruler Axis */}
+              <div className="pt-1.5 border-t border-slate-200/90" aria-hidden="true">
+                <div className="relative h-5">
+                  {sizeScale.ticks.map((tick, idx) => {
+                    const isFirst = idx === 0;
+                    const isLast = idx === sizeScale.ticks.length - 1;
+                    return (
+                      <div
+                        key={tick.label}
+                        className={`absolute top-0 flex flex-col ${
+                          isFirst
+                            ? 'items-start'
+                            : isLast
+                              ? 'items-end -translate-x-full'
+                              : 'items-center -translate-x-1/2'
+                        }`}
+                        style={{ left: `${tick.pct}%` }}
+                      >
+                        <span className="w-px h-1.5 bg-slate-400" />
+                        <span className="text-[10px] font-medium text-slate-500 tabular-nums whitespace-nowrap mt-0.5">
+                          {tick.label}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -280,3 +349,4 @@ export function EngineeringBlueprintCard({
     </div>
   );
 }
+

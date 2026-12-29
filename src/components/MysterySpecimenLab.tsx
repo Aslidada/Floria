@@ -45,7 +45,7 @@ const SCANNER_TOOLS: Array<{
   {
     id: 'habitat',
     label: 'Size & Habitat Scan',
-    shortPrompt: 'Measure against a 9-year-old and locate its home',
+    shortPrompt: 'Measure its typical length and locate its home',
     icon: Ruler,
   },
   {

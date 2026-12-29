@@ -135,7 +135,31 @@ const CETACEAN_FAMILIES = new Set([
 
 const AFROTHERIA_ORDERS = new Set(['proboscidea', 'hyracoidea', 'sirenia']);
 
-const NINE_YEAR_OLD_HEIGHT_M = 1.35;
+export interface EverydayReference {
+  id: 'rice' | 'battery' | 'ball' | 'bicycle' | 'car' | 'bus';
+  label: string;
+  meters: number;
+  sizeLabel: string;
+}
+
+export interface SizeScaleTick {
+  valueMeters: number;
+  label: string;
+  pct: number;
+}
+
+export interface TrueSizeScaleResult {
+  scaleMaxMeters: number;
+  ticks: SizeScaleTick[];
+  metersA: number;
+  metersB: number;
+  pctA: number;
+  pctB: number;
+  isTinyA: boolean;
+  isTinyB: boolean;
+  ratioHeadline: string;
+  reference: (EverydayReference & { pct: number; isTiny: boolean }) | null;
+}
 
 /**
  * Estimates when a species' living taxonomic lineage (Order / ancient Class) emerged
@@ -989,16 +1013,139 @@ export function formatSizeLabel(meters: number): string {
 }
 
 export function describeKidComparison(meters: number): string {
-  if (meters < 0.002) return 'Microscopic — smaller than a grain of sand!';
-  if (meters < 0.025) return 'Fits right on your fingernail';
+  if (meters < 0.002) return 'Microscopic — smaller than a grain of sand';
+  if (meters < 0.025) return 'About the size of a thumbnail';
   if (meters < 0.12) return 'Fits in the palm of your hand';
-  if (meters < 0.35) return 'About the size of a shoe or book';
-  if (meters < 0.85) return 'About the size of a school backpack';
-  if (meters < 1.65) return 'Right around a 9-year-old’s height!';
-  if (meters < 3.2) return `About ${Math.round(meters / NINE_YEAR_OLD_HEIGHT_M)}× a 9-year-old’s height`;
-  if (meters < 8) return 'As long as a car or small camper van!';
-  if (meters < 16) return 'As long as a full school bus!';
-  return 'Longer than two school buses end-to-end!';
+  if (meters < 0.35) return 'About the size of a soccer ball';
+  if (meters < 0.85) return 'About the size of a backpack';
+  if (meters < 1.65) return 'About as long as a bicycle';
+  if (meters < 3.2) return 'About as long as a ping-pong table';
+  if (meters < 6.5) return 'About as long as a family car';
+  if (meters < 14) return 'About as long as a school bus';
+  return 'Longer than two school buses end-to-end';
+}
+
+const EVERYDAY_REFERENCES: EverydayReference[] = [
+  { id: 'rice', label: 'Grain of rice', meters: 0.006, sizeLabel: '6 mm' },
+  { id: 'battery', label: 'AA battery', meters: 0.05, sizeLabel: '5 cm' },
+  { id: 'ball', label: 'Soccer ball', meters: 0.22, sizeLabel: '22 cm' },
+  { id: 'bicycle', label: 'Bicycle', meters: 1.7, sizeLabel: '1.7 m (5.6 ft)' },
+  { id: 'car', label: 'Family car', meters: 4.5, sizeLabel: '4.5 m (14.8 ft)' },
+  { id: 'bus', label: 'School bus', meters: 12, sizeLabel: '12 m (39 ft)' },
+];
+
+function pickNiceRulerStep(maxVal: number): number {
+  const targetStep = maxVal / 4;
+  const magnitude = Math.pow(10, Math.floor(Math.log10(Math.max(targetStep, 0.0001))));
+  const normalized = targetStep / magnitude;
+  let niceNorm = 1;
+  if (normalized <= 1) niceNorm = 1;
+  else if (normalized <= 2) niceNorm = 2;
+  else if (normalized <= 2.5) niceNorm = 2.5;
+  else if (normalized <= 5) niceNorm = 5;
+  else niceNorm = 10;
+  return niceNorm * magnitude;
+}
+
+function formatTickLabel(meters: number, scaleMax: number): string {
+  if (meters === 0) return '0';
+  if (scaleMax < 0.05) {
+    const mm = meters * 1000;
+    return `${Number(mm.toFixed(1))} mm`;
+  }
+  if (scaleMax < 1.5) {
+    const cm = meters * 100;
+    return `${Number(cm.toFixed(1))} cm`;
+  }
+  return `${Number(meters.toFixed(1))} m`;
+}
+
+function formatRatioHeadline(
+  nameA: string,
+  metersA: number,
+  nameB: string,
+  metersB: number,
+): string {
+  const bigger = metersA >= metersB ? { name: nameA, m: metersA } : { name: nameB, m: metersB };
+  const smaller = metersA >= metersB ? { name: nameB, m: metersB } : { name: nameA, m: metersA };
+  const ratio = bigger.m / Math.max(smaller.m, 0.0001);
+
+  if (ratio < 1.15) {
+    return `${nameA} and ${nameB} are about the same length`;
+  }
+  if (ratio < 10) {
+    const rounded = Number(ratio.toFixed(1));
+    const display = Number.isInteger(rounded) ? `${rounded}×` : `${rounded}×`;
+    return `${bigger.name} is ${display} longer than ${smaller.name}`;
+  }
+  if (ratio < 1000) {
+    return `${bigger.name} is ~${Math.round(ratio)}× longer than ${smaller.name}`;
+  }
+  return `${bigger.name} is ~${Math.round(ratio).toLocaleString()}× longer than ${smaller.name}`;
+}
+
+/**
+ * Computes a TRUE LINEAR proportional size comparison for two animals, complete with
+ * evenly spaced ruler ticks and an auto-matched everyday reference object on the exact same scale.
+ */
+export function computeTrueSizeScale(
+  speciesA: SpeciesRecord,
+  speciesB: SpeciesRecord,
+): TrueSizeScaleResult {
+  const metersA = defaultSizeMeters(speciesA);
+  const metersB = defaultSizeMeters(speciesB);
+  const maxAnimal = Math.max(metersA, metersB);
+
+  // Pick the most intuitive everyday object that sits comfortably within the same ruler scale
+  let chosenRef: EverydayReference | null = null;
+  for (const ref of EVERYDAY_REFERENCES) {
+    if (ref.meters <= maxAnimal * 1.25) {
+      chosenRef = ref;
+    }
+  }
+  if (!chosenRef) {
+    chosenRef = EVERYDAY_REFERENCES[0];
+  }
+
+  // Keep the ruler tightly fitted to the larger animal (and reference if it isn't much bigger)
+  const rawMax = Math.max(
+    maxAnimal,
+    chosenRef.meters <= maxAnimal * 1.35 ? chosenRef.meters : maxAnimal,
+  );
+  const step = pickNiceRulerStep(rawMax);
+  const scaleMaxMeters = Math.ceil(rawMax / step) * step;
+
+  const ticks: SizeScaleTick[] = [];
+  const tickCount = Math.round(scaleMaxMeters / step);
+  for (let i = 0; i <= tickCount; i++) {
+    const valueMeters = Number((i * step).toPrecision(6));
+    ticks.push({
+      valueMeters,
+      label: formatTickLabel(valueMeters, scaleMaxMeters),
+      pct: (i / tickCount) * 100,
+    });
+  }
+
+  const pctA = Math.min(100, (metersA / scaleMaxMeters) * 100);
+  const pctB = Math.min(100, (metersB / scaleMaxMeters) * 100);
+  const refPct = Math.min(100, (chosenRef.meters / scaleMaxMeters) * 100);
+
+  return {
+    scaleMaxMeters,
+    ticks,
+    metersA,
+    metersB,
+    pctA,
+    pctB,
+    isTinyA: pctA < 2,
+    isTinyB: pctB < 2,
+    ratioHeadline: formatRatioHeadline(speciesA.name, metersA, speciesB.name, metersB),
+    reference: {
+      ...chosenRef,
+      pct: refPct,
+      isTiny: refPct < 2,
+    },
+  };
 }
 
 /**
