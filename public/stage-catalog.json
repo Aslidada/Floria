@@ -1,0 +1,419 @@
+{
+  "version": 1,
+  "stages": [
+    {
+      "key": "root:Life",
+      "rank": "root",
+      "label": "Life",
+      "visualForm": "enigmatic_cell",
+      "motionStyle": "pulse",
+      "headline": "A spark of living cells",
+      "story": "Every living creature on Earth traces back to tiny, ancient single cells drifting in warm seas."
+    },
+    {
+      "key": "kingdom:Animalia",
+      "rank": "kingdom",
+      "label": "Animalia",
+      "visualForm": "cell_cluster",
+      "motionStyle": "divide",
+      "headline": "Cells team up and move",
+      "story": "In Kingdom Animalia, many specialized cells join together into a living body that senses and explores its world."
+    },
+    {
+      "key": "phylum:Chordata",
+      "rank": "phylum",
+      "label": "Chordata",
+      "visualForm": "chordate_spine",
+      "motionStyle": "undulate",
+      "headline": "A flexible backbone forms",
+      "story": "Chordates grow an internal supporting rod along their back—giving muscles a sturdy frame for swimming, walking, or flying."
+    },
+    {
+      "key": "phylum:Arthropoda",
+      "rank": "phylum",
+      "label": "Arthropoda",
+      "visualForm": "arthropod_armor",
+      "motionStyle": "scurry",
+      "headline": "Jointed legs and armor",
+      "story": "Arthropods wear a lightweight outer shell with bending joints that lets them climb, leap, swim, and even fly."
+    },
+    {
+      "key": "phylum:Mollusca",
+      "rank": "phylum",
+      "label": "Mollusca",
+      "visualForm": "mollusk_mantle",
+      "motionStyle": "ripple",
+      "headline": "Soft body and clever mantle",
+      "story": "Mollusks have soft, flexible bodies wrapped in a mantle that can build coiled shells or power jet-propelled arms."
+    },
+    {
+      "key": "phylum:Cnidaria",
+      "rank": "phylum",
+      "label": "Cnidaria",
+      "visualForm": "cnidarian_bell",
+      "motionStyle": "float",
+      "headline": "Pulsing bell and trailing tendrils",
+      "story": "Cnidarians drift through the ocean with soft radial symmetry and delicate trailing tentacles."
+    },
+    {
+      "key": "phylum:Porifera",
+      "rank": "phylum",
+      "label": "Porifera",
+      "visualForm": "sponge_pores",
+      "motionStyle": "ripple",
+      "headline": "Living water filters",
+      "story": "Sponges are among the oldest animals—tiny pores pump seawater steadily through their cozy chambers."
+    },
+    {
+      "key": "phylum:Echinodermata",
+      "rank": "phylum",
+      "label": "Echinodermata",
+      "visualForm": "echinoderm_star",
+      "motionStyle": "pulse",
+      "headline": "Five-sided ocean symmetry",
+      "story": "Echinoderms grow five radiating arms with spiny skin and hundreds of tiny tube feet that grip the seafloor."
+    },
+    {
+      "key": "phylum:Tardigrada",
+      "rank": "phylum",
+      "label": "Tardigrada",
+      "visualForm": "tardigrade_body",
+      "motionStyle": "scurry",
+      "headline": "Microscopic eight-legged explorer",
+      "story": "Tardigrades are plump, tiny water bears built to survive extreme cold, heat, and even deep space."
+    },
+    {
+      "key": "phylum:Annelida",
+      "rank": "phylum",
+      "label": "Annelida",
+      "visualForm": "annelid_rings",
+      "motionStyle": "undulate",
+      "headline": "Soft bodies built from living rings",
+      "story": "Annelids are segmented worms whose repeating rings flex and stretch to burrow through garden soil or bloom on coral reefs."
+    },
+    {
+      "key": "class:Mammalia",
+      "rank": "class",
+      "label": "Mammalia",
+      "visualForm": "mammal_warm",
+      "motionStyle": "pulse",
+      "headline": "Warm-blooded with fur or hair",
+      "story": "Mammals stay cozy from the inside, grow hair or fur, and feed their young with nourishing milk."
+    },
+    {
+      "key": "class:Aves",
+      "rank": "class",
+      "label": "Aves",
+      "visualForm": "bird_wings",
+      "motionStyle": "flutter",
+      "headline": "Feathers and lightweight wings",
+      "story": "Birds transform scales into intricate feathers—built for soaring through skies or diving cleanly through waves."
+    },
+    {
+      "key": "class:Reptilia",
+      "rank": "class",
+      "label": "Reptilia",
+      "visualForm": "reptile_scales",
+      "motionStyle": "undulate",
+      "headline": "Protective dry scales",
+      "story": "Reptiles wear overlapping dry scales that lock in moisture so they thrive from sunny deserts to rainforest canopies."
+    },
+    {
+      "key": "class:Amphibia",
+      "rank": "class",
+      "label": "Amphibia",
+      "visualForm": "amphibian_webbed",
+      "motionStyle": "ripple",
+      "headline": "Life between water and land",
+      "story": "Amphibians keep smooth, moist skin that helps them breathe as they grow from swimming tadpoles into land explorers."
+    },
+    {
+      "key": "class:Actinopterygii",
+      "rank": "class",
+      "label": "Actinopterygii",
+      "visualForm": "rayfin_fish",
+      "motionStyle": "glide",
+      "headline": "Delicate ray-finned swimmers",
+      "story": "Ray-finned fish steer through reefs and rivers with flexible fins supported by slender, fan-like rays."
+    },
+    {
+      "key": "class:Chondrichthyes",
+      "rank": "class",
+      "label": "Chondrichthyes",
+      "visualForm": "shark_cartilage",
+      "motionStyle": "glide",
+      "headline": "Sleek cartilage skeletons",
+      "story": "Sharks, rays, and skates glide silently on lightweight cartilage frames instead of heavy bone."
+    },
+    {
+      "key": "class:Cephalopoda",
+      "rank": "class",
+      "label": "Cephalopoda",
+      "visualForm": "cephalopod_arms",
+      "motionStyle": "ripple",
+      "headline": "Clever brains and nimble arms",
+      "story": "Cephalopods are ocean problem-solvers with expressive eyes, grasping arms, and instant color-changing skin."
+    },
+    {
+      "key": "class:Insecta",
+      "rank": "class",
+      "label": "Insecta",
+      "visualForm": "insect_sixlegs",
+      "motionStyle": "flutter",
+      "headline": "Three body parts and six legs",
+      "story": "Insects pack a head, thorax, abdomen, six nimble legs, and often shimmering wings into a tiny marvel."
+    },
+    {
+      "key": "class:Malacostraca",
+      "rank": "class",
+      "label": "Malacostraca",
+      "visualForm": "crustacean_claws",
+      "motionStyle": "scurry",
+      "headline": "Armored reef crustaceans",
+      "story": "Malacostracans carry segmented shells, keen stalked eyes, and swift front appendages built for reef life."
+    },
+    {
+      "key": "class:Asteroidea",
+      "rank": "class",
+      "label": "Asteroidea",
+      "visualForm": "echinoderm_star",
+      "motionStyle": "pulse",
+      "headline": "Star-shaped tidepool walkers",
+      "story": "Sea stars glide smoothly over rocky shores using hydraulic tube feet tucked underneath each arm."
+    },
+    {
+      "key": "class:Demospongiae",
+      "rank": "class",
+      "label": "Demospongiae",
+      "visualForm": "sponge_pores",
+      "motionStyle": "ripple",
+      "headline": "Reef-building bath sponges",
+      "story": "Demosponges weave soft, springy skeletons that shelter tiny fish and keep coral reefs sparkling clean."
+    },
+    {
+      "key": "class:Eutardigrada",
+      "rank": "class",
+      "label": "Eutardigrada",
+      "visualForm": "tardigrade_body",
+      "motionStyle": "scurry",
+      "headline": "Moss-dwelling water bears",
+      "story": "Eutardigrades waddle through damp moss droplets and curl into a protective glass-like tun when dry."
+    },
+    {
+      "key": "class:Hydrozoa",
+      "rank": "class",
+      "label": "Hydrozoa",
+      "visualForm": "cnidarian_bell",
+      "motionStyle": "float",
+      "headline": "Tiny ocean shapeshifters",
+      "story": "Hydrozoans can cycle between anchored polyps and free-swimming bells—some even reset their own life cycle."
+    },
+    {
+      "key": "class:Scyphozoa",
+      "rank": "class",
+      "label": "Scyphozoa",
+      "visualForm": "cnidarian_bell",
+      "motionStyle": "float",
+      "headline": "Graceful true jellyfish",
+      "story": "Scyphozoans pulse rhythmically through open ocean currents with glowing translucent bells."
+    },
+    {
+      "key": "class:Arachnida",
+      "rank": "class",
+      "label": "Arachnida",
+      "visualForm": "arachnid_eightlegs",
+      "motionStyle": "scurry",
+      "headline": "Eight nimble legs and keen senses",
+      "story": "Arachnids walk on eight jointed legs with two body sections—spinning silk webs, dancing on leaves, or glowing under moonlight."
+    },
+    {
+      "key": "class:Gastropoda",
+      "rank": "class",
+      "label": "Gastropoda",
+      "visualForm": "gastropod_shell",
+      "motionStyle": "ripple",
+      "headline": "Gliding foot and swirling shells",
+      "story": "Gastropods glide smoothly on a muscular ribbon-like foot—some carrying spiraling shells and others dressed as bright ocean sea slugs."
+    },
+    {
+      "key": "class:Bivalvia",
+      "rank": "class",
+      "label": "Bivalvia",
+      "visualForm": "bivalve_shells",
+      "motionStyle": "pulse",
+      "headline": "Twin hinged shells and ocean filters",
+      "story": "Bivalves live tucked inside two hinged shells that snap shut for safety and filter tiny plankton from clean seawater."
+    },
+    {
+      "key": "class:Anthozoa",
+      "rank": "class",
+      "label": "Anthozoa",
+      "visualForm": "coral_polyp",
+      "motionStyle": "float",
+      "headline": "Flower-like reef builders",
+      "story": "Anthozoans are ocean anemones and corals that bloom like underwater gardens and build sunlit reef cities for thousands of sea creatures."
+    },
+    {
+      "key": "class:Echinoidea",
+      "rank": "class",
+      "label": "Echinoidea",
+      "visualForm": "urchin_spines",
+      "motionStyle": "pulse",
+      "headline": "Spiny ocean globes and sand dollars",
+      "story": "Echinoids wear protective spines over a five-patterned shell, grazing kelp forests or gliding gently through sandy seafloors."
+    },
+    {
+      "key": "class:Polychaeta",
+      "rank": "class",
+      "label": "Polychaeta",
+      "visualForm": "annelid_rings",
+      "motionStyle": "ripple",
+      "headline": "Feathery reef-dwelling bristle worms",
+      "story": "Polychaetes are ocean worms with ringed bodies and colorful feathery crowns that unfurl like tiny underwater blossoms."
+    },
+    {
+      "key": "class:Clitellata",
+      "rank": "class",
+      "label": "Clitellata",
+      "visualForm": "annelid_rings",
+      "motionStyle": "undulate",
+      "headline": "Gentle underground soil builders",
+      "story": "Clitellates wiggle through rich garden soil with smooth segmented bodies, mixing air and nutrients so plants can grow tall."
+    },
+    {
+      "key": "order:Carnivora",
+      "rank": "order",
+      "label": "Carnivora",
+      "visualForm": "mammal_warm",
+      "motionStyle": "pulse",
+      "headline": "Sharp senses and agile paws",
+      "story": "Members of Carnivora share keen noses, nimble paws, and specialized teeth—even bamboo-loving pandas!"
+    },
+    {
+      "key": "order:Primates",
+      "rank": "order",
+      "label": "Primates",
+      "visualForm": "mammal_warm",
+      "motionStyle": "pulse",
+      "headline": "Grasping hands and big curiosity",
+      "story": "Primates have forward-facing eyes for judging treetop leaps and flexible fingers for holding food and tools."
+    },
+    {
+      "key": "order:Artiodactyla",
+      "rank": "order",
+      "label": "Artiodactyla",
+      "visualForm": "mammal_warm",
+      "motionStyle": "glide",
+      "headline": "Hooved walkers and ocean giants",
+      "story": "Surprisingly, Artiodactyla unites even-toed land grazers like giraffes and hippos with whales and dolphins!"
+    },
+    {
+      "key": "order:Perissodactyla",
+      "rank": "order",
+      "label": "Perissodactyla",
+      "visualForm": "mammal_warm",
+      "motionStyle": "glide",
+      "headline": "Odd-toed runners and browsers",
+      "story": "Perissodactyls carry their weight on odd-numbered toes—uniting swift striped zebras, armored rhinos, and trunk-nosed tapirs."
+    },
+    {
+      "key": "order:Diprotodontia",
+      "rank": "order",
+      "label": "Diprotodontia",
+      "visualForm": "mammal_warm",
+      "motionStyle": "pulse",
+      "headline": "Pouched jumpers and tree climbers",
+      "story": "Diprotodonts are Australian marsupials—from bounding kangaroos and smiling quokkas to gliding sugar gliders and cozy wombats."
+    },
+    {
+      "key": "order:Monotremata",
+      "rank": "order",
+      "label": "Monotremata",
+      "visualForm": "mammal_warm",
+      "motionStyle": "ripple",
+      "headline": "Rare egg-laying mammals",
+      "story": "Monotremes are the only mammals on Earth that lay leathery eggs—just the duck-billed platypus and spiky echidnas!"
+    },
+    {
+      "key": "order:Sphenisciformes",
+      "rank": "order",
+      "label": "Sphenisciformes",
+      "visualForm": "bird_wings",
+      "motionStyle": "glide",
+      "headline": "Wings turned into sleek flippers",
+      "story": "Penguins trade sky flight for underwater rockets—using stiff, streamlined flipper-wings to dart through cold seas."
+    },
+    {
+      "key": "order:Testudines",
+      "rank": "order",
+      "label": "Testudines",
+      "visualForm": "reptile_scales",
+      "motionStyle": "glide",
+      "headline": "Ribs fused into a cozy shell",
+      "story": "Turtles and tortoises carry a built-in bony shield joined directly to their backbone and ribs."
+    },
+    {
+      "key": "order:Rhynchocephalia",
+      "rank": "order",
+      "label": "Rhynchocephalia",
+      "visualForm": "reptile_scales",
+      "motionStyle": "undulate",
+      "headline": "A living branch from dinosaur times",
+      "story": "The tuatara is the sole living member of an ancient reptile order that once roamed alongside dinosaurs."
+    },
+    {
+      "key": "order:Lepidoptera",
+      "rank": "order",
+      "label": "Lepidoptera",
+      "visualForm": "insect_sixlegs",
+      "motionStyle": "flutter",
+      "headline": "Wings dusted in tiny scales",
+      "story": "Butterflies and moths transform from caterpillars into pollinators with shimmering, scale-covered wings."
+    },
+    {
+      "key": "order:Araneae",
+      "rank": "order",
+      "label": "Araneae",
+      "visualForm": "arachnid_eightlegs",
+      "motionStyle": "scurry",
+      "headline": "Master silk weavers of every biome",
+      "story": "Spiders spin stronger-than-steel silk into webs, safety lines, and even underwater diving bells."
+    },
+    {
+      "key": "order:Decapoda",
+      "rank": "order",
+      "label": "Decapoda",
+      "visualForm": "crustacean_claws",
+      "motionStyle": "scurry",
+      "headline": "Ten-legged crabs and lobsters",
+      "story": "Decapods scurry sideways across sandy shores and deep hydrothermal vents on five pairs of jointed legs."
+    },
+    {
+      "key": "order:Nudibranchia",
+      "rank": "order",
+      "label": "Nudibranchia",
+      "visualForm": "gastropod_shell",
+      "motionStyle": "ripple",
+      "headline": "Jewel-bright ocean sea slugs",
+      "story": "Nudibranchs shed their shells as adults and dazzle reefs with ruffled gills and vibrant warning patterns."
+    },
+    {
+      "key": "order:Octopoda",
+      "rank": "order",
+      "label": "Octopoda",
+      "visualForm": "cephalopod_arms",
+      "motionStyle": "ripple",
+      "headline": "Eight flexible arms, zero bones",
+      "story": "Octopuses squeeze through tiny reef crevices with eight suction-lined arms and three beating hearts."
+    },
+    {
+      "key": "order:Chiroptera",
+      "rank": "order",
+      "label": "Chiroptera",
+      "visualForm": "bird_wings",
+      "motionStyle": "flutter",
+      "headline": "Mammals that truly fly",
+      "story": "Bats stretch silky skin across elongated finger bones to glide and flutter through twilight skies."
+    }
+  ]
+}

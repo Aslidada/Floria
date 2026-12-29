@@ -25,9 +25,27 @@ import {
   evaluateAnimationTimeline,
   samplePolylineAt,
 } from './cameraAnimation';
+import {
+  buildStageCatalogMap,
+  resolveActiveStagePresentation,
+  resolveStageVisual,
+} from './stageCatalog';
+import type { StageCatalogFile } from './stageCatalog';
+import {
+  computeTraitHighlight,
+  getMysteryClueForAnimal,
+  TRAIT_LENSES,
+} from './traitExplorer';
+import { pickSpeciesArchetype } from '../components/SpeciesPortrait';
 
 const speciesJsonPath = path.resolve(process.cwd(), 'public/species.json');
 const realSpecies: SpeciesRecord[] = JSON.parse(fs.readFileSync(speciesJsonPath, 'utf-8'));
+
+const stageCatalogPath = path.resolve(process.cwd(), 'public/stage-catalog.json');
+const realStageCatalogFile: StageCatalogFile = JSON.parse(
+  fs.readFileSync(stageCatalogPath, 'utf-8'),
+);
+const realStageCatalog = buildStageCatalogMap(realStageCatalogFile.stages);
 
 function seededRng(seed: number): () => number {
   let state = seed >>> 0;
@@ -37,10 +55,16 @@ function seededRng(seed: number): () => number {
   };
 }
 
-test('public/species.json contains ~100 valid unique animals with wide taxonomic spread', () => {
-  assert.equal(realSpecies.length, 100);
+test('public/species.json contains 300 valid unique animals with wide taxonomic spread', () => {
+  assert.equal(realSpecies.length, 300);
   const ids = new Set(realSpecies.map((s) => s.id));
-  assert.equal(ids.size, 100, 'all species IDs must be unique');
+  assert.equal(ids.size, 300, 'all species IDs must be unique');
+  const names = new Set(realSpecies.map((s) => s.name.toLowerCase()));
+  assert.equal(names.size, 300, 'all species names must be unique');
+
+  const phyla = new Set(realSpecies.map((s) => s.phylum));
+  assert.ok(phyla.has('Annelida'), 'dataset should include Phylum Annelida');
+  assert.equal(phyla.size, 8, 'dataset should span 8 distinct phyla');
 
   const classes = new Set(realSpecies.map((s) => s.class));
   for (const requiredClass of [
@@ -51,10 +75,20 @@ test('public/species.json contains ~100 valid unique animals with wide taxonomic
     'Actinopterygii',
     'Chondrichthyes',
     'Cephalopoda',
+    'Gastropoda',
+    'Bivalvia',
     'Insecta',
+    'Arachnida',
+    'Malacostraca',
+    'Anthozoa',
+    'Echinoidea',
+    'Asteroidea',
+    'Polychaeta',
+    'Clitellata',
     'Eutardigrada',
     'Demospongiae',
     'Scyphozoa',
+    'Hydrozoa',
   ]) {
     assert.ok(classes.has(requiredClass), `dataset should include class ${requiredClass}`);
   }
@@ -290,4 +324,195 @@ test('evaluateAnimationTimeline progresses smoothly through intro, travel, stati
   const done = evaluateAnimationTimeline(20, 6);
   assert.equal(done.stage, 'done');
 });
+
+test('public/stage-catalog.json covers Root Life, Kingdom Animalia, every Phylum, and every Class in species.json', () => {
+  assert.ok(realStageCatalog['root:life'], 'stage catalog must include root:Life');
+  assert.equal(realStageCatalog['root:life'].visualForm, 'enigmatic_cell');
+  assert.ok(realStageCatalog['kingdom:animalia'], 'stage catalog must include kingdom:Animalia');
+
+  const phyla = new Set(realSpecies.map((s) => s.phylum));
+  for (const phylum of phyla) {
+    assert.ok(
+      realStageCatalog[`phylum:${phylum}`.toLowerCase()],
+      `stage catalog missing phylum entry for ${phylum}`,
+    );
+  }
+
+  const classes = new Set(realSpecies.map((s) => s.class));
+  for (const cls of classes) {
+    assert.ok(
+      realStageCatalog[`class:${cls}`.toLowerCase()],
+      `stage catalog missing class entry for ${cls}`,
+    );
+  }
+});
+
+test('resolveStageVisual resolves exact entries, inherits Class visuals for unlisted Families, and supports Build mystery slots', () => {
+  const tree = buildTaxonomyTree(realSpecies);
+  const rootVis = resolveStageVisual(tree, realStageCatalog);
+  assert.equal(rootVis.visualForm, 'enigmatic_cell');
+
+  const redPandaFamily = findNodeById(
+    tree,
+    'family:Animalia>Chordata>Mammalia>Carnivora>Ailuridae',
+  )!;
+  const familyVis = resolveStageVisual(redPandaFamily, realStageCatalog);
+  assert.equal(familyVis.visualForm, 'mammal_warm');
+  assert.ok(familyVis.story.includes('Ailuridae'));
+
+  const redPandaLeaf = findNodeById(tree, 'species:red-panda')!;
+  const placedVis = resolveStageVisual(redPandaLeaf, realStageCatalog);
+  assert.equal(placedVis.visualForm, 'species_portrait');
+  assert.equal(placedVis.speciesRecord?.id, 'red-panda');
+
+  const mysteryVis = resolveStageVisual(redPandaLeaf, realStageCatalog, { isBuildUnplaced: true });
+  assert.equal(mysteryVis.visualForm, 'mystery_slot');
+  assert.equal(mysteryVis.isBuildUnplaced, true);
+});
+
+test('resolveActiveStagePresentation renders single mode on shared branches and dual amber/indigo split on diverging comparison branches', () => {
+  const tree = buildTaxonomyTree(realSpecies);
+  const comparison = computePathComparison(tree, 'red-panda', 'emperor-penguin')!;
+  const pruned = pruneTreeToComparison(tree, comparison);
+
+  // Depth 2 = Phylum Chordata (shared)
+  const shared = resolveActiveStagePresentation(
+    pruned,
+    comparison.expandedNodeIds,
+    2,
+    realStageCatalog,
+    { comparison },
+  );
+  assert.equal(shared.mode, 'single');
+  assert.equal(shared.primary.label, 'Chordata');
+  assert.equal(shared.primary.visualForm, 'chordate_spine');
+
+  // Depth 3 = Class Mammalia vs Aves (diverging split!)
+  const split = resolveActiveStagePresentation(
+    pruned,
+    comparison.expandedNodeIds,
+    3,
+    realStageCatalog,
+    { comparison },
+  );
+  assert.equal(split.mode, 'split');
+  assert.equal(split.primary.label, 'Mammalia');
+  assert.equal(split.primary.visualForm, 'mammal_warm');
+  assert.equal(split.primary.accentColor, '#D97706');
+  assert.equal(split.secondary?.label, 'Aves');
+  assert.equal(split.secondary?.visualForm, 'bird_wings');
+  assert.equal(split.secondary?.accentColor, '#4F46E5');
+  assert.equal(split.primaryBranchName, 'Red Panda');
+  assert.equal(split.secondaryBranchName, 'Emperor Penguin');
+});
+
+test('computeTraitHighlight discovers convergent traits accurately across all 6 observable lenses', () => {
+  const tree = buildTaxonomyTree(realSpecies);
+
+  assert.equal(computeTraitHighlight(tree, 'all'), null);
+
+  for (const lens of TRAIT_LENSES) {
+    if (lens.id === 'all') continue;
+    const res = computeTraitHighlight(tree, lens.id);
+    assert.ok(res, `expected result for lens ${lens.id}`);
+    assert.ok(res.matchingCount >= 5, `lens ${lens.id} should match at least 5 animals, got ${res.matchingCount}`);
+    assert.ok(res.matchingNodeIds.has(ROOT_ID));
+  }
+
+  // Convergent evolution check: wings span Aves, Chiroptera (bats), and Insecta
+  const wings = computeTraitHighlight(tree, 'wings')!;
+  assert.ok(wings.classCount >= 3, `wings should span at least 3 classes, got ${wings.classCount}`);
+  assert.ok(wings.matchingSpeciesIds.has('emperor-penguin'));
+  assert.ok(wings.matchingSpeciesIds.has('monarch-butterfly'));
+  assert.equal(wings.matchingSpeciesIds.has('red-panda'), false);
+
+  // Backbone and No bones partition the dataset cleanly
+  const backbone = computeTraitHighlight(tree, 'backbone')!;
+  const noBones = computeTraitHighlight(tree, 'no-bones')!;
+  assert.equal(backbone.matchingCount + noBones.matchingCount, realSpecies.length);
+});
+
+test('getMysteryClueForAnimal never leaks taxonomy rank labels or clade names across all 300 species', () => {
+  for (const sp of realSpecies) {
+    const clue = getMysteryClueForAnimal(sp);
+    assert.ok(clue.length > 10, `expected readable clue for ${sp.name}`);
+
+    const lower = clue.toLowerCase();
+    const forbidden = [
+      sp.kingdom,
+      sp.phylum,
+      sp.class,
+      sp.order,
+      sp.family,
+      sp.genus,
+      'kingdom',
+      'phylum',
+      'class',
+      'order',
+      'family',
+    ]
+      .map((s) => s.trim().toLowerCase())
+      .filter((s) => s.length >= 3);
+
+    for (const term of forbidden) {
+      const re = new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+      assert.equal(
+        re.test(lower),
+        false,
+        `Mystery clue for ${sp.name} leaked forbidden term "${term}": "${clue}"`,
+      );
+    }
+  }
+});
+
+test('new phyla and classes resolve to bespoke botanical stage artwork', () => {
+  const tree = buildTaxonomyTree(realSpecies);
+  const annelida = findNodeById(tree, 'phylum:Animalia>Annelida')!;
+  const arachnida = findNodeById(tree, 'class:Animalia>Arthropoda>Arachnida')!;
+  const gastropoda = findNodeById(tree, 'class:Animalia>Mollusca>Gastropoda')!;
+  const anthozoa = findNodeById(tree, 'class:Animalia>Cnidaria>Anthozoa')!;
+
+  assert.equal(resolveStageVisual(annelida, realStageCatalog).visualForm, 'annelid_rings');
+  assert.equal(resolveStageVisual(arachnida, realStageCatalog).visualForm, 'arachnid_eightlegs');
+  assert.equal(resolveStageVisual(gastropoda, realStageCatalog).visualForm, 'gastropod_shell');
+  assert.equal(resolveStageVisual(anthozoa, realStageCatalog).visualForm, 'coral_polyp');
+});
+
+test('pickSpeciesArchetype assigns a class-faithful portrait archetype to all 300 species', () => {
+  const allowedByClass: Record<string, string[]> = {
+    Mammalia: ['bear-panda', 'red-panda', 'big-cat', 'fox-wolf', 'otter', 'primate', 'whale', 'dolphin', 'giraffe', 'hippo', 'elephant', 'marsupial', 'platypus', 'bat', 'rodent', 'sloth', 'hedgehog', 'seal', 'hoofed'],
+    Aves: ['penguin', 'owl', 'flamingo', 'parrot', 'raptor', 'hummingbird', 'toucan', 'peafowl', 'songbird', 'puffin'],
+    Reptilia: ['turtle', 'chameleon', 'lizard', 'snake', 'croc'],
+    Amphibia: ['frog', 'axolotl', 'salamander'],
+    Actinopterygii: ['clownfish', 'fish', 'seahorse', 'pufferfish', 'eel'],
+    Chondrichthyes: ['shark', 'ray'],
+    Cephalopoda: ['octopus', 'squid', 'nautilus'],
+    Gastropoda: ['snail'],
+    Bivalvia: ['clam'],
+    Insecta: ['butterfly', 'ladybug', 'beetle', 'bee', 'ant', 'dragonfly', 'mantis'],
+    Arachnida: ['spider'],
+    Malacostraca: ['shrimp', 'crab'],
+    Eutardigrada: ['tardigrade'],
+    Demospongiae: ['sponge'],
+    Anthozoa: ['coral'],
+    Scyphozoa: ['jellyfish'],
+    Hydrozoa: ['jellyfish'],
+    Asteroidea: ['seastar'],
+    Echinoidea: ['urchin'],
+    Polychaeta: ['worm'],
+    Clitellata: ['worm'],
+  };
+
+  for (const sp of realSpecies) {
+    const archetype = pickSpeciesArchetype(sp);
+    const allowed = allowedByClass[sp.class];
+    assert.ok(allowed, `missing allowed archetype list for class ${sp.class}`);
+    assert.ok(
+      allowed.includes(archetype.type),
+      `${sp.name} (${sp.class}) mapped to mismatched archetype "${archetype.type}"`,
+    );
+  }
+});
+
+
 

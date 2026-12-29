@@ -15,6 +15,9 @@ import {
   Play,
   FastForward,
   Gauge,
+  Volume2,
+  VolumeX,
+  AudioLines,
 } from 'lucide-react';
 import type { SpeciesRecord, TreeNode } from '../types/species';
 import { getClassPalette, NEUTRAL_PALETTE } from '../utils/classColors';
@@ -36,7 +39,20 @@ import {
   samplePolylineAt,
 } from '../utils/cameraAnimation';
 import type { CameraFrame, Point } from '../utils/cameraAnimation';
+import {
+  DEFAULT_STAGE_CATALOG_MAP,
+  resolveActiveStagePresentation,
+} from '../utils/stageCatalog';
+import type { ActiveStagePresentation, StageCatalogMap } from '../utils/stageCatalog';
+import type { TraitHighlightResult } from '../utils/traitExplorer';
+import {
+  isSpeechSupported,
+  playStageChime,
+  speakText,
+  stopSpeaking,
+} from '../utils/soundAndSpeech';
 import { SpeciesPortrait } from './SpeciesPortrait';
+import { FloatingStageViewer } from './FloatingStageViewer';
 
 export type TreeMode = 'explore' | 'build';
 export type TreeOrientation = 'horizontal' | 'vertical';
@@ -44,6 +60,7 @@ export type TreeOrientation = 'horizontal' | 'vertical';
 interface TreeCanvasProps {
   root: TreeNode;
   mode: TreeMode;
+  stageCatalog?: StageCatalogMap;
   orientation: TreeOrientation;
   onOrientationChange: (next: TreeOrientation) => void;
   expandedIds: Set<string>;
@@ -56,7 +73,13 @@ interface TreeCanvasProps {
   animateTrigger?: number;
   /** Explore mode props */
   comparison?: PathComparisonResult | null;
+  traitHighlight?: TraitHighlightResult | null;
   onSelectSpecies?: (species: SpeciesRecord) => void;
+  /** Audio & narration toggles (muted/off by default) */
+  soundEnabled?: boolean;
+  onToggleSound?: () => void;
+  voiceEnabled?: boolean;
+  onToggleVoice?: () => void;
   /** Build mode props */
   placedBySlotId?: Record<string, SpeciesRecord>;
   justPlacedSlotId?: string | null;
@@ -74,18 +97,25 @@ const DIMMED_LINE = '#CBD5E1';
 function getBranchRole(
   nodeId: string,
   comparison?: PathComparisonResult | null,
-): 'shared' | 'a' | 'b' | 'dimmed' | 'normal' {
-  if (!comparison) return 'normal';
-  if (comparison.sharedNodeIds.has(nodeId)) return 'shared';
-  if (comparison.branchANodeIds.has(nodeId)) return 'a';
-  if (comparison.branchBNodeIds.has(nodeId)) return 'b';
-  return 'dimmed';
+  traitHighlight?: TraitHighlightResult | null,
+): 'shared' | 'a' | 'b' | 'trait' | 'dimmed' | 'normal' {
+  if (comparison) {
+    if (comparison.sharedNodeIds.has(nodeId)) return 'shared';
+    if (comparison.branchANodeIds.has(nodeId)) return 'a';
+    if (comparison.branchBNodeIds.has(nodeId)) return 'b';
+    return 'dimmed';
+  }
+  if (traitHighlight) {
+    return traitHighlight.matchingNodeIds.has(nodeId) ? 'trait' : 'dimmed';
+  }
+  return 'normal';
 }
 
 function getLineColor(
   node: TreeNode,
   comparison?: PathComparisonResult | null,
   glowNodeIds?: Set<string>,
+  traitHighlight?: TraitHighlightResult | null,
 ): string {
   if (comparison) {
     const role = getBranchRole(node.id, comparison);
@@ -93,6 +123,9 @@ function getLineColor(
     if (role === 'a') return BRANCH_A_LINE;
     if (role === 'b') return BRANCH_B_LINE;
     return DIMMED_LINE;
+  }
+  if (traitHighlight) {
+    return traitHighlight.matchingNodeIds.has(node.id) ? PRIMARY_LINE : DIMMED_LINE;
   }
   if (glowNodeIds && glowNodeIds.has(node.id)) {
     return PRIMARY_LINE;
@@ -104,6 +137,13 @@ function getLineColor(
     return getClassPalette(node.className).accent;
   }
   return '#64748B';
+}
+
+function formatPresentationNarration(presentation: ActiveStagePresentation): string {
+  if (presentation.mode === 'split' && presentation.secondary) {
+    return `Branches split! ${presentation.primaryBranchName ?? ''}, ${presentation.primary.label}: ${presentation.primary.headline}. ${presentation.secondaryBranchName ?? ''}, ${presentation.secondary.label}: ${presentation.secondary.headline}.`;
+  }
+  return `${presentation.primary.label}. ${presentation.primary.headline}. ${presentation.primary.story}`;
 }
 
 function countRemainingInSubtree(
@@ -228,6 +268,7 @@ interface BranchRowProps {
   expandedIds: Set<string>;
   onToggleNode: (nodeId: string) => void;
   comparison?: PathComparisonResult | null;
+  traitHighlight?: TraitHighlightResult | null;
   onSelectSpecies?: (species: SpeciesRecord) => void;
   placedBySlotId: Record<string, SpeciesRecord>;
   justPlacedSlotId: string | null;
@@ -252,6 +293,7 @@ function BranchRow({
   expandedIds,
   onToggleNode,
   comparison,
+  traitHighlight,
   onSelectSpecies,
   placedBySlotId,
   justPlacedSlotId,
@@ -270,9 +312,9 @@ function BranchRow({
   const isExpanded = !isLeaf && expandedIds.has(node.id);
   const isHorizontal = orientation === 'horizontal';
   const palette = node.className ? getClassPalette(node.className) : NEUTRAL_PALETTE;
-  const role = getBranchRole(node.id, comparison);
+  const role = getBranchRole(node.id, comparison, traitHighlight);
   const isGlowing = Boolean(glowNodeIds && glowNodeIds.has(node.id));
-  const outgoingColor = getLineColor(node, comparison, glowNodeIds);
+  const outgoingColor = getLineColor(node, comparison, glowNodeIds, traitHighlight);
 
   // During the "direct lines only" animation phase, render clean stage stations + synced SVG lines
   const isLinesOnly = animPhase === 'lines';
@@ -374,8 +416,10 @@ function BranchRow({
       tipBorderBg = 'bg-amber-50 border-amber-500 ring-2 ring-amber-400/40 shadow-sm';
     } else if (role === 'b') {
       tipBorderBg = 'bg-indigo-50 border-indigo-500 ring-2 ring-indigo-400/40 shadow-sm';
+    } else if (role === 'trait') {
+      tipBorderBg = 'bg-teal-50/90 border-teal-600 ring-2 ring-teal-500/35 shadow-sm';
     } else if (role === 'dimmed') {
-      tipOpacity = 'opacity-35';
+      tipOpacity = 'opacity-30';
     } else if (isGlowing) {
       tipBorderBg = 'bg-teal-50/90 border-teal-600 ring-2 ring-teal-500/30 shadow-sm';
     }
@@ -439,8 +483,11 @@ function BranchRow({
   } else if (role === 'b') {
     cardStyle = 'bg-indigo-50 border-indigo-500 text-indigo-950 ring-2 ring-indigo-400/40 shadow-sm';
     subtextStyle = 'text-indigo-800';
+  } else if (role === 'trait' && node.rank !== 'root') {
+    cardStyle = 'bg-teal-50/90 border-teal-600 text-teal-950 ring-2 ring-teal-500/30 shadow-sm';
+    subtextStyle = 'text-teal-800';
   } else if (role === 'dimmed') {
-    opacityStyle = 'opacity-35';
+    opacityStyle = 'opacity-30';
   } else if (isGlowing && node.rank !== 'root') {
     cardStyle = 'bg-teal-50 border-teal-600 text-teal-950 ring-2 ring-teal-500/30 shadow-sm';
     subtextStyle = 'text-teal-800';
@@ -526,14 +573,16 @@ function BranchRow({
               const isFirst = index === 0;
               const isLast = index === node.children.length - 1;
               const isOnly = node.children.length === 1;
-              const childLineColor = getLineColor(child, comparison, glowNodeIds);
+              const childLineColor = getLineColor(child, comparison, glowNodeIds, traitHighlight);
 
-              // Keep dimmed siblings' spine segments softly dimmed during path comparison
+              // Keep dimmed siblings' spine segments softly dimmed during path comparison or trait highlighting
               let leadingSpineColor = outgoingColor;
               let trailingSpineColor = outgoingColor;
-              if (comparison) {
+              if (comparison || traitHighlight) {
                 const activeIndices = node.children
-                  .map((c, idx) => (getBranchRole(c.id, comparison) !== 'dimmed' ? idx : -1))
+                  .map((c, idx) =>
+                    getBranchRole(c.id, comparison, traitHighlight) !== 'dimmed' ? idx : -1,
+                  )
                   .filter((idx) => idx >= 0);
                 if (activeIndices.length === 0) {
                   leadingSpineColor = DIMMED_LINE;
@@ -618,6 +667,7 @@ function BranchRow({
                     expandedIds={expandedIds}
                     onToggleNode={onToggleNode}
                     comparison={comparison}
+                    traitHighlight={traitHighlight}
                     onSelectSpecies={onSelectSpecies}
                     placedBySlotId={placedBySlotId}
                     justPlacedSlotId={justPlacedSlotId}
@@ -645,6 +695,7 @@ function BranchRow({
 export function TreeCanvas({
   root,
   mode,
+  stageCatalog = DEFAULT_STAGE_CATALOG_MAP,
   orientation,
   onOrientationChange,
   expandedIds,
@@ -655,7 +706,12 @@ export function TreeCanvas({
   onAnimationSpeedChange,
   animateTrigger = 0,
   comparison = null,
+  traitHighlight = null,
   onSelectSpecies,
+  soundEnabled = false,
+  onToggleSound,
+  voiceEnabled = false,
+  onToggleVoice,
   placedBySlotId = {},
   justPlacedSlotId = null,
   glowNodeIds,
@@ -679,6 +735,9 @@ export function TreeCanvas({
   const [animDepth, setAnimDepth] = useState(7);
   const [stationReached, setStationReached] = useState(true);
   const [justBloomed, setJustBloomed] = useState(false);
+  const [viewerCollapsed, setViewerCollapsed] = useState(false);
+  const viewerCollapsedRef = useRef(viewerCollapsed);
+  viewerCollapsedRef.current = viewerCollapsed;
 
   interface MeasuredEdge {
     id: string;
@@ -696,6 +755,7 @@ export function TreeCanvas({
   const bloomTimerRef = useRef<number | null>(null);
   const elapsedUnitsRef = useRef(0);
   const animRunIdRef = useRef(0);
+  const lastAnnouncedStageRef = useRef<string>('');
 
   const timings = useMemo(() => getAnimationTimings(animationSpeed), [animationSpeed]);
   const timingsRef = useRef(timings);
@@ -714,6 +774,34 @@ export function TreeCanvas({
     }
     return getDepthStepSummary(root, expandedIds, animDepth, maxVisibleDepth, mode === 'build');
   }, [animPhase, animStage, root, expandedIds, animDepth, maxVisibleDepth, mode]);
+
+  const activeStagePresentation = useMemo(() => {
+    if (animPhase !== 'lines') return null;
+    return resolveActiveStagePresentation(root, expandedIds, animDepth, stageCatalog, {
+      comparison,
+      isBuildMode: mode === 'build',
+      placedBySlotId,
+    });
+  }, [animPhase, root, expandedIds, animDepth, stageCatalog, comparison, mode, placedBySlotId]);
+
+  const isSplitViewerRef = useRef(false);
+  isSplitViewerRef.current = activeStagePresentation?.mode === 'split';
+  const speechAvailable = isSpeechSupported();
+
+  // Play gentle pentatonic chime and optional voice narration on each stage arrival
+  useEffect(() => {
+    if (animPhase !== 'lines' || !stationReached || animStage === 'zoomout') return;
+    const stageKey = `${animRunIdRef.current}:${animDepth}`;
+    if (lastAnnouncedStageRef.current === stageKey) return;
+    lastAnnouncedStageRef.current = stageKey;
+
+    if (soundEnabled) {
+      playStageChime(animDepth);
+    }
+    if (voiceEnabled && activeStagePresentation) {
+      speakText(formatPresentationNarration(activeStagePresentation));
+    }
+  }, [animPhase, stationReached, animStage, animDepth, soundEnabled, voiceEnabled, activeStagePresentation]);
 
   const stopAnimLoop = useCallback(() => {
     if (rafRef.current !== null) {
@@ -741,6 +829,7 @@ export function TreeCanvas({
 
   const finishAnimationNow = useCallback(() => {
     stopAnimLoop();
+    stopSpeaking();
     setAnimPhase('cards');
     setAnimStage('idle');
     setAnimDepth(7);
@@ -757,6 +846,7 @@ export function TreeCanvas({
   const startLinesAnimation = useCallback(
     (targetMaxDepth: number) => {
       stopAnimLoop();
+      stopSpeaking();
 
       const prefersReduced =
         typeof window !== 'undefined' &&
@@ -774,6 +864,8 @@ export function TreeCanvas({
 
       elapsedUnitsRef.current = 0;
       animRunIdRef.current += 1;
+      lastAnnouncedStageRef.current = '';
+      setViewerCollapsed(false);
       setJustBloomed(false);
       setAnimPhase('lines');
       setAnimStage('intro');
@@ -794,7 +886,10 @@ export function TreeCanvas({
   }, [combinedTrigger, maxVisibleDepth, startLinesAnimation]);
 
   useEffect(() => {
-    return () => stopAnimLoop();
+    return () => {
+      stopAnimLoop();
+      stopSpeaking();
+    };
   }, [stopAnimLoop]);
 
   // Continuous 60fps zoomed-in dot-following camera + SVG line/dot animator
@@ -893,6 +988,8 @@ export function TreeCanvas({
       const padTop = parseFloat(computedStyle.paddingTop) || 24;
       const vw = scrollEl.clientWidth || 800;
       const vh = scrollEl.clientHeight || 400;
+      const isDesktopFloating = typeof window !== 'undefined' && window.innerWidth >= 1024;
+      const fitVw = isDesktopFloating ? Math.max(360, vw - 392) : vw;
 
       const depthFrames = new Map<number, CameraFrame>();
       for (let d = 0; d <= maxVisibleDepth; d += 1) {
@@ -901,8 +998,8 @@ export function TreeCanvas({
         const pts = (focusNodes.length > 0 ? focusNodes : list).map((n) => n.center);
         depthFrames.set(
           d,
-          computeStageCameraFrame(pts, vw, vh, {
-            padX: 145,
+          computeStageCameraFrame(pts, fitVw, vh, {
+            padX: 135,
             padY: 92,
             maxCloseZoom: vw < 640 ? 1.42 : 1.72,
             minScale: 0.52,
@@ -913,21 +1010,25 @@ export function TreeCanvas({
       const allSlots = Array.from(slotMap.values());
       const nonDimmedAll = allSlots.filter((s) => !s.dimmed);
       const overviewPts = (nonDimmedAll.length > 0 ? nonDimmedAll : allSlots).map((s) => s.center);
-      const overviewFrame = computeStageCameraFrame(overviewPts, vw, vh, {
-        padX: 115,
+      const overviewFrame = computeStageCameraFrame(overviewPts, fitVw, vh, {
+        padX: 110,
         padY: 64,
         maxCloseZoom: 1.0,
         minScale: 0.44,
       });
 
-      return { edges, edgesByDepth, depthFrames, overviewFrame, padLeft, padTop, vw, vh };
+      return { edges, edgesByDepth, depthFrames, overviewFrame, padLeft, padTop, vw, vh, fitVw };
     };
 
     const graph = measureGraph();
     setMeasuredEdges(graph.edges);
 
     const applyCameraFrame = (frame: CameraFrame) => {
-      const camX = graph.vw / 2 - graph.padLeft - frame.focusX * frame.scale;
+      const desktopFloating =
+        typeof window !== 'undefined' && window.innerWidth >= 1024 && !viewerCollapsedRef.current;
+      const rightReserve = desktopFloating ? (isSplitViewerRef.current ? 392 : 328) : 0;
+      const unobstructedCenterX = (graph.vw - rightReserve) / 2;
+      const camX = unobstructedCenterX - graph.padLeft - frame.focusX * frame.scale;
       const camY = graph.vh / 2 - graph.padTop - frame.focusY * frame.scale;
       contentEl.style.transform = `translate3d(${camX.toFixed(2)}px, ${camY.toFixed(2)}px, 0) scale(${frame.scale.toFixed(4)})`;
       scrollEl.dataset.cameraScale = frame.scale.toFixed(2);
@@ -1016,8 +1117,8 @@ export function TreeCanvas({
         const nextFrame = graph.depthFrames.get(snap.activeDepth) ?? prevFrame;
 
         if (trackedPoints.length > 0) {
-          const liveFit = computeStageCameraFrame(trackedPoints, graph.vw, graph.vh, {
-            padX: 145,
+          const liveFit = computeStageCameraFrame(trackedPoints, graph.fitVw, graph.vh, {
+            padX: 135,
             padY: 92,
             maxCloseZoom: graph.vw < 640 ? 1.42 : 1.72,
             minScale: 0.52,
@@ -1293,6 +1394,51 @@ export function TreeCanvas({
             </button>
           )}
 
+          {/* Calm opt-in Sound & Read-aloud toggles (muted/off by default) */}
+          {(onToggleSound || (onToggleVoice && speechAvailable)) && (
+            <div className="flex items-center gap-1.5" role="group" aria-label="Audio controls">
+              {onToggleSound && (
+                <button
+                  type="button"
+                  aria-pressed={soundEnabled}
+                  data-testid="toggle-sound"
+                  onClick={onToggleSound}
+                  className={`inline-flex items-center gap-1.5 px-2.5 h-9 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+                    soundEnabled
+                      ? 'bg-teal-50 border-teal-300 text-teal-900'
+                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  {soundEnabled ? (
+                    <Volume2 className="w-3.5 h-3.5 text-teal-700 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <VolumeX className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>Sound</span>
+                </button>
+              )}
+              {onToggleVoice && speechAvailable && (
+                <button
+                  type="button"
+                  aria-pressed={voiceEnabled}
+                  data-testid="toggle-voice"
+                  onClick={onToggleVoice}
+                  className={`inline-flex items-center gap-1.5 px-2.5 h-9 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+                    voiceEnabled
+                      ? 'bg-teal-50 border-teal-300 text-teal-900'
+                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  }`}
+                >
+                  <AudioLines
+                    className={`w-3.5 h-3.5 shrink-0 ${voiceEnabled ? 'text-teal-700' : 'text-slate-400'}`}
+                    aria-hidden="true"
+                  />
+                  <span>Read aloud</span>
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Zoom controls */}
           <div className="flex items-center gap-1" role="group" aria-label="Zoom controls">
             <button
@@ -1334,25 +1480,42 @@ export function TreeCanvas({
         </div>
       </div>
 
-      {/* Scrollable + draggable tree viewport */}
-      <div
-        ref={scrollRef}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        data-testid="tree-scroll-viewport"
-        data-orientation={orientation}
-        data-anim-phase={animPhase}
-        data-anim-stage={animStage}
-        data-anim-depth={animDepth}
-        data-anim-speed={animationSpeed}
-        className={`tree-canvas-dots relative overscroll-x-contain p-5 sm:p-7 select-none ${
-          animPhase === 'lines' ? 'overflow-hidden' : 'overflow-auto'
-        } ${
-          mode === 'build' ? 'min-h-[320px] max-h-[54vh]' : 'min-h-[380px] max-h-[66vh]'
-        } ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
-      >
+      {/* Relative viewport wrapper anchoring the Floating Stage Viewer beside the zoomed-in tree */}
+      <div className="relative">
+        {animPhase === 'lines' && activeStagePresentation && (
+          <div className="p-3 pb-0 bg-[#FAFDFB] border-b border-slate-100 lg:border-b-0 lg:bg-transparent lg:p-0 lg:absolute lg:top-4 lg:right-4 lg:z-30">
+            <FloatingStageViewer
+              presentation={activeStagePresentation}
+              stepNumber={Math.min(animDepth + 1, maxVisibleDepth + 1)}
+              totalSteps={maxVisibleDepth + 1}
+              isZoomingOut={animStage === 'zoomout'}
+              collapsed={viewerCollapsed}
+              onToggleCollapse={() => setViewerCollapsed((prev) => !prev)}
+              voiceSupported={speechAvailable}
+              onSpeakStage={() => speakText(formatPresentationNarration(activeStagePresentation))}
+            />
+          </div>
+        )}
+
+        {/* Scrollable + draggable tree viewport */}
+        <div
+          ref={scrollRef}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          data-testid="tree-scroll-viewport"
+          data-orientation={orientation}
+          data-anim-phase={animPhase}
+          data-anim-stage={animStage}
+          data-anim-depth={animDepth}
+          data-anim-speed={animationSpeed}
+          className={`tree-canvas-dots relative overscroll-x-contain p-5 sm:p-7 select-none ${
+            animPhase === 'lines' ? 'overflow-hidden' : 'overflow-auto'
+          } ${
+            mode === 'build' ? 'min-h-[340px] max-h-[56vh]' : 'min-h-[400px] max-h-[66vh]'
+          } ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+        >
         <div
           className={orientation === 'vertical' && animPhase !== 'lines' ? 'mx-auto' : ''}
           style={{
@@ -1453,6 +1616,7 @@ export function TreeCanvas({
               expandedIds={expandedIds}
               onToggleNode={onToggleNode}
               comparison={comparison}
+              traitHighlight={traitHighlight}
               onSelectSpecies={onSelectSpecies}
               placedBySlotId={placedBySlotId}
               justPlacedSlotId={justPlacedSlotId}
@@ -1502,6 +1666,7 @@ export function TreeCanvas({
               )}
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { X, Compass, MapPin, Sparkles, GitFork } from 'lucide-react';
+import { X, Compass, MapPin, Sparkles, GitFork, Volume2 } from 'lucide-react';
 import type { SpeciesRecord } from '../types/species';
 import { getClassPalette } from '../utils/classColors';
 import { formatLatinName, getSpeciesPathLadder } from '../utils/taxonomy';
+import { isSpeechSupported, speakText, stopSpeaking } from '../utils/soundAndSpeech';
 import { SpeciesPortrait } from './SpeciesPortrait';
 
 interface SpeciesModalProps {
@@ -28,11 +29,15 @@ export function SpeciesModal({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        stopSpeaking();
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      stopSpeaking();
+    };
   }, [species, onClose]);
 
   if (!species) return null;
@@ -40,6 +45,18 @@ export function SpeciesModal({
   const palette = getClassPalette(species.class);
   const ladder = getSpeciesPathLadder(species);
   const canFinishPath = Boolean(compareFirstAnimal && compareFirstAnimal.id !== species.id);
+  const speechAvailable = isSpeechSupported();
+
+  const handleClose = () => {
+    stopSpeaking();
+    onClose();
+  };
+
+  const handleReadAloud = () => {
+    speakText(
+      `${species.name}. Habitat: ${species.habitat}. Signature clues: ${species.clues} Surprising cousin: ${species.cousin}`,
+    );
+  };
 
   return (
     <div
@@ -49,7 +66,7 @@ export function SpeciesModal({
       aria-labelledby="species-modal-title"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
-          onClose();
+          handleClose();
         }
       }}
     >
@@ -58,7 +75,7 @@ export function SpeciesModal({
         <button
           ref={closeButtonRef}
           type="button"
-          onClick={onClose}
+          onClick={handleClose}
           aria-label="Close animal card"
           className="absolute top-4 right-4 z-10 inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/95 text-slate-700 border border-slate-200 shadow-sm hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors cursor-pointer"
         >
@@ -74,22 +91,34 @@ export function SpeciesModal({
         >
           <SpeciesPortrait species={species} size="lg" className="shadow-sm border border-white/80" />
 
-          <div className="mt-3 pr-2">
-            <h2
-              id="species-modal-title"
-              className="font-display text-2xl sm:text-[28px] font-semibold text-slate-900 leading-tight"
-            >
-              {species.name}
-            </h2>
-            <p className="font-display italic text-base sm:text-lg text-slate-600 mt-0.5">
-              {formatLatinName(species)}
-            </p>
-            <div className="mt-2 flex items-center gap-2 text-sm text-slate-700">
-              <MapPin className="w-4 h-4 shrink-0 text-teal-700" aria-hidden="true" />
-              <span>
-                <span className="font-medium text-slate-900">Habitat:</span> {species.habitat}
-              </span>
+          <div className="mt-3 flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h2
+                id="species-modal-title"
+                className="font-display text-2xl sm:text-[28px] font-semibold text-slate-900 leading-tight"
+              >
+                {species.name}
+              </h2>
+              <p className="font-display italic text-base sm:text-lg text-slate-600 mt-0.5">
+                {formatLatinName(species)}
+              </p>
             </div>
+            {speechAvailable && (
+              <button
+                type="button"
+                onClick={handleReadAloud}
+                className="inline-flex items-center gap-1.5 px-3.5 h-10 rounded-xl bg-white/95 border border-slate-200 text-slate-800 text-xs font-semibold hover:bg-teal-50 hover:border-teal-300 hover:text-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Volume2 className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
+                <span>Read aloud</span>
+              </button>
+            )}
+          </div>
+          <div className="mt-2 flex items-center gap-2 text-sm text-slate-700">
+            <MapPin className="w-4 h-4 shrink-0 text-teal-700" aria-hidden="true" />
+            <span>
+              <span className="font-medium text-slate-900">Habitat:</span> {species.habitat}
+            </span>
           </div>
         </div>
 
@@ -196,7 +225,7 @@ export function SpeciesModal({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors cursor-pointer"
             >
               Done

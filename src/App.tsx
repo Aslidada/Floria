@@ -9,6 +9,14 @@ import {
   ROOT_ID,
 } from './utils/taxonomy';
 import type { AnimationSpeed, PathComparisonResult } from './utils/taxonomy';
+import {
+  buildStageCatalogMap,
+  DEFAULT_STAGE_CATALOG_MAP,
+} from './utils/stageCatalog';
+import type { StageCatalogFile, StageCatalogMap } from './utils/stageCatalog';
+import { computeTraitHighlight } from './utils/traitExplorer';
+import type { TraitLensId } from './utils/traitExplorer';
+import { stopSpeaking } from './utils/soundAndSpeech';
 import { ExploreView } from './components/ExploreView';
 import { BuildView } from './components/BuildView';
 import { SpeciesModal } from './components/SpeciesModal';
@@ -21,8 +29,13 @@ export default function App() {
   const [orientation, setOrientation] = useState<TreeOrientation>('horizontal');
   const [animationSpeed, setAnimationSpeed] = useState<AnimationSpeed>(1);
   const [speciesList, setSpeciesList] = useState<SpeciesRecord[]>([]);
+  const [stageCatalog, setStageCatalog] = useState<StageCatalogMap>(DEFAULT_STAGE_CATALOG_MAP);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorMessage, setErrorMessage] = useState<string>('');
+
+  // Calm audio & narration toggles — muted/off by default
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
 
   // Explore mode state
   const [exploreExpandedIds, setExploreExpandedIds] = useState<Set<string>>(() =>
@@ -34,6 +47,7 @@ export default function App() {
   const [secondAnimalId, setSecondAnimalId] = useState('');
   const [comparison, setComparison] = useState<PathComparisonResult | null>(null);
   const [showFullComparisonTree, setShowFullComparisonTree] = useState(false);
+  const [activeTraitLens, setActiveTraitLens] = useState<TraitLensId>('all');
 
   // Shared modal state
   const [activeSpeciesModal, setActiveSpeciesModal] = useState<SpeciesRecord | null>(null);
@@ -42,15 +56,30 @@ export default function App() {
     setLoadState('loading');
     setErrorMessage('');
     try {
-      const response = await fetch('/species.json', { cache: 'no-cache' });
-      if (!response.ok) {
-        throw new Error(`Could not load species data (status ${response.status}).`);
+      const [speciesResponse, catalogResponse] = await Promise.all([
+        fetch('/species.json', { cache: 'no-cache' }),
+        fetch('/stage-catalog.json', { cache: 'no-cache' }).catch(() => null),
+      ]);
+      if (!speciesResponse.ok) {
+        throw new Error(`Could not load species data (status ${speciesResponse.status}).`);
       }
-      const data = await response.json();
+      const data = await speciesResponse.json();
       if (!Array.isArray(data)) {
         throw new Error('Species data file did not contain a list of animals.');
       }
       setSpeciesList(data as SpeciesRecord[]);
+
+      if (catalogResponse && catalogResponse.ok) {
+        try {
+          const catalogData = (await catalogResponse.json()) as StageCatalogFile;
+          if (catalogData && Array.isArray(catalogData.stages) && catalogData.stages.length > 0) {
+            setStageCatalog(buildStageCatalogMap(catalogData.stages));
+          }
+        } catch {
+          // Keep fallback stage catalog if catalog JSON is malformed
+        }
+      }
+
       setLoadState('ready');
     } catch (err) {
       setErrorMessage(
@@ -66,10 +95,33 @@ export default function App() {
 
   const exploreTreeRoot = useMemo(() => buildTaxonomyTree(speciesList), [speciesList]);
 
+  const traitHighlight = useMemo(
+    () => computeTraitHighlight(exploreTreeRoot, activeTraitLens),
+    [exploreTreeRoot, activeTraitLens],
+  );
+
   const compareFirstAnimal = useMemo(
     () => speciesList.find((s) => s.id === firstAnimalId) ?? null,
     [speciesList, firstAnimalId],
   );
+
+  const handleToggleSound = useCallback(() => {
+    setSoundEnabled((prev) => !prev);
+  }, []);
+
+  const handleToggleVoice = useCallback(() => {
+    setVoiceEnabled((prev) => {
+      if (prev) {
+        stopSpeaking();
+      }
+      return !prev;
+    });
+  }, []);
+
+  const handleTabChange = (nextTab: AppTab) => {
+    stopSpeaking();
+    setActiveTab(nextTab);
+  };
 
   const handleToggleExploreNode = (nodeId: string) => {
     setExploreExpandedIds((prev) => {
@@ -92,18 +144,40 @@ export default function App() {
   };
 
   const handleResetExplore = () => {
+    stopSpeaking();
     setExploreExpandedIds(getInitialExpandedIds());
     setExploreZoom(100);
     setFirstAnimalId('');
     setSecondAnimalId('');
     setComparison(null);
     setShowFullComparisonTree(false);
+    setActiveTraitLens('all');
   };
+
+  const handleSelectTraitLens = useCallback(
+    (lensId: TraitLensId) => {
+      setActiveTraitLens(lensId);
+      setFirstAnimalId('');
+      setSecondAnimalId('');
+      setComparison(null);
+      setShowFullComparisonTree(false);
+      if (lensId === 'all') {
+        setExploreExpandedIds(getInitialExpandedIds());
+        return;
+      }
+      const highlight = computeTraitHighlight(exploreTreeRoot, lensId);
+      if (highlight && highlight.expandedNodeIds.size > 0) {
+        setExploreExpandedIds(new Set(highlight.expandedNodeIds));
+      }
+    },
+    [exploreTreeRoot],
+  );
 
   const runHighlightPath = useCallback(
     (idA: string, idB: string) => {
       const result = computePathComparison(exploreTreeRoot, idA, idB);
       if (!result) return;
+      setActiveTraitLens('all');
       setComparison(result);
       setShowFullComparisonTree(false);
       setExploreExpandedIds(new Set(result.expandedNodeIds));
@@ -128,6 +202,7 @@ export default function App() {
     setFirstAnimalId(species.id);
     setSecondAnimalId('');
     setComparison(null);
+    setActiveTraitLens('all');
     setActiveSpeciesModal(null);
     setActiveTab('explore');
   };
@@ -171,7 +246,7 @@ export default function App() {
               id="tab-explore"
               aria-selected={activeTab === 'explore'}
               aria-controls="panel-explore"
-              onClick={() => setActiveTab('explore')}
+              onClick={() => handleTabChange('explore')}
               className={`inline-flex items-center gap-2 px-4 py-2 min-h-[42px] rounded-xl text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
                 activeTab === 'explore'
                   ? 'bg-white text-teal-900 shadow-xs'
@@ -188,7 +263,7 @@ export default function App() {
               id="tab-build"
               aria-selected={activeTab === 'build'}
               aria-controls="panel-build"
-              onClick={() => setActiveTab('build')}
+              onClick={() => handleTabChange('build')}
               className={`inline-flex items-center gap-2 px-4 py-2 min-h-[42px] rounded-xl text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
                 activeTab === 'build'
                   ? 'bg-white text-teal-900 shadow-xs'
@@ -288,6 +363,7 @@ export default function App() {
                 <ExploreView
                   speciesList={speciesList}
                   treeRoot={exploreTreeRoot}
+                  stageCatalog={stageCatalog}
                   orientation={orientation}
                   onOrientationChange={setOrientation}
                   expandedIds={exploreExpandedIds}
@@ -309,6 +385,13 @@ export default function App() {
                   onToggleFullComparisonTree={() => setShowFullComparisonTree((prev) => !prev)}
                   onHighlightPath={handleHighlightPath}
                   onClearComparison={handleClearComparison}
+                  activeTraitLens={activeTraitLens}
+                  traitHighlight={traitHighlight}
+                  onSelectTraitLens={handleSelectTraitLens}
+                  soundEnabled={soundEnabled}
+                  onToggleSound={handleToggleSound}
+                  voiceEnabled={voiceEnabled}
+                  onToggleVoice={handleToggleVoice}
                   onOpenSpecies={setActiveSpeciesModal}
                 />
               </div>
@@ -316,10 +399,15 @@ export default function App() {
               <div id="panel-build" role="tabpanel" aria-labelledby="tab-build">
                 <BuildView
                   allSpecies={speciesList}
+                  stageCatalog={stageCatalog}
                   orientation={orientation}
                   onOrientationChange={setOrientation}
                   animationSpeed={animationSpeed}
                   onAnimationSpeedChange={setAnimationSpeed}
+                  soundEnabled={soundEnabled}
+                  onToggleSound={handleToggleSound}
+                  voiceEnabled={voiceEnabled}
+                  onToggleVoice={handleToggleVoice}
                   onOpenSpecies={setActiveSpeciesModal}
                 />
               </div>

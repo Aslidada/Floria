@@ -134,13 +134,145 @@
   animation: activeStepRing 820ms cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
+@keyframes morphStageIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes morphPulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.055);
+  }
+}
+
+@keyframes morphDivide {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.06) rotate(4deg);
+  }
+}
+
+@keyframes morphUndulate {
+  0%, 100% {
+    transform: translateX(0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateX(3px) rotate(2deg);
+  }
+}
+
+@keyframes morphFlutter {
+  0%, 100% {
+    transform: translateY(0) scaleY(1);
+  }
+  50% {
+    transform: translateY(-4px) scaleY(0.95);
+  }
+}
+
+@keyframes morphGlide {
+  0%, 100% {
+    transform: translateX(-3px);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes morphFloat {
+  0%, 100% {
+    transform: translateY(2px) scale(0.98);
+  }
+  50% {
+    transform: translateY(-5px) scale(1.03);
+  }
+}
+
+@keyframes morphRipple {
+  0%, 100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.04, 0.96);
+  }
+}
+
+@keyframes morphScurry {
+  0%, 100% {
+    transform: translateY(0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(1.5deg);
+  }
+}
+
+.animate-morph-in {
+  animation: morphStageIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.morph-motion-pulse {
+  animation: morphPulse 2.8s ease-in-out infinite;
+}
+
+.morph-motion-divide {
+  animation: morphDivide 3.2s ease-in-out infinite;
+}
+
+.morph-motion-undulate {
+  animation: morphUndulate 2.6s ease-in-out infinite;
+}
+
+.morph-motion-flutter {
+  animation: morphFlutter 2.1s ease-in-out infinite;
+}
+
+.morph-motion-glide {
+  animation: morphGlide 2.8s ease-in-out infinite;
+}
+
+.morph-motion-float {
+  animation: morphFloat 3s ease-in-out infinite;
+}
+
+.morph-motion-ripple {
+  animation: morphRipple 2.7s ease-in-out infinite;
+}
+
+.morph-motion-scurry {
+  animation: morphScurry 1.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-branch-in,
   .animate-slot-pop,
   .animate-sparkle-burst,
   .animate-card-bloom,
   .animate-dot-in,
-  .animate-step-ring {
+  .animate-step-ring,
+  .animate-morph-in,
+  .morph-motion-pulse,
+  .morph-motion-divide,
+  .morph-motion-undulate,
+  .morph-motion-flutter,
+  .morph-motion-glide,
+  .morph-motion-float,
+  .morph-motion-ripple,
+  .morph-motion-scurry {
     animation: none;
   }
 }

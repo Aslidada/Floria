@@ -8,6 +8,9 @@ import {
   PartyPopper,
   Info,
   CheckCircle2,
+  Search,
+  Volume2,
+  X,
 } from 'lucide-react';
 import type { SpeciesRecord, TreeNode } from '../types/species';
 import {
@@ -18,16 +21,30 @@ import {
   ROOT_ID,
 } from '../utils/taxonomy';
 import type { AnimationSpeed } from '../utils/taxonomy';
+import type { StageCatalogMap } from '../utils/stageCatalog';
+import { getMysteryClueForAnimal } from '../utils/traitExplorer';
+import {
+  isSpeechSupported,
+  playBranchSuccessChime,
+  playGentleNudgeChime,
+  speakText,
+  stopSpeaking,
+} from '../utils/soundAndSpeech';
 import { SpeciesPortrait } from './SpeciesPortrait';
 import { TreeCanvas } from './TreeCanvas';
 import type { TreeOrientation } from './TreeCanvas';
 
 interface BuildViewProps {
   allSpecies: SpeciesRecord[];
+  stageCatalog: StageCatalogMap;
   orientation: TreeOrientation;
   onOrientationChange: (next: TreeOrientation) => void;
   animationSpeed: AnimationSpeed;
   onAnimationSpeedChange: (speed: AnimationSpeed) => void;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
+  voiceEnabled: boolean;
+  onToggleVoice: () => void;
   onOpenSpecies: (species: SpeciesRecord) => void;
 }
 
@@ -39,10 +56,15 @@ interface WhyItFitsState {
 
 export function BuildView({
   allSpecies,
+  stageCatalog,
   orientation,
   onOrientationChange,
   animationSpeed,
   onAnimationSpeedChange,
+  soundEnabled,
+  onToggleSound,
+  voiceEnabled,
+  onToggleVoice,
   onOpenSpecies,
 }: BuildViewProps) {
   const [isDealing, setIsDealing] = useState(true);
@@ -55,6 +77,7 @@ export function BuildView({
   // Maps leaf slot nodeId -> placed SpeciesRecord
   const [placedBySlotId, setPlacedBySlotId] = useState<Record<string, SpeciesRecord>>({});
   const [selectedSpeciesId, setSelectedSpeciesId] = useState<string | null>(null);
+  const [peekAnimalId, setPeekAnimalId] = useState<string | null>(null);
   const [justPlacedSlotId, setJustPlacedSlotId] = useState<string | null>(null);
   const [glowNodeIds, setGlowNodeIds] = useState<Set<string>>(new Set());
   const [whyItFits, setWhyItFits] = useState<WhyItFitsState | null>(null);
@@ -73,10 +96,12 @@ export function BuildView({
     setExpandedIds(getAllExpandableNodeIds(nextTree));
     setPlacedBySlotId({});
     setSelectedSpeciesId(null);
+    setPeekAnimalId(null);
     setJustPlacedSlotId(null);
     setGlowNodeIds(new Set());
     setWhyItFits(null);
     setGentleHint(null);
+    stopSpeaking();
     setZoom(100);
     setBuildAnimTrigger((c) => c + 1);
     setIsDealing(false);
@@ -138,8 +163,10 @@ export function BuildView({
   };
 
   const handleResetTree = () => {
+    stopSpeaking();
     setPlacedBySlotId({});
     setSelectedSpeciesId(null);
+    setPeekAnimalId(null);
     setJustPlacedSlotId(null);
     setGlowNodeIds(new Set());
     setWhyItFits(null);
@@ -173,6 +200,7 @@ export function BuildView({
       setPlacedBySlotId((prev) => ({ ...prev, [slotId]: animal }));
       setJustPlacedSlotId(slotId);
       setSelectedSpeciesId(null);
+      setPeekAnimalId((prev) => (prev === animal.id ? null : prev));
       setGentleHint(null);
       setWhyItFits({
         animal,
@@ -180,9 +208,21 @@ export function BuildView({
         firstClueSentence: evaluation.firstClueSentence ?? '',
       });
       setGlowNodeIds(new Set([...(evaluation.glowNodeIds ?? []), slotId]));
+      if (soundEnabled) {
+        playBranchSuccessChime();
+      }
+      if (voiceEnabled) {
+        speakText(`${animal.name} fits right here! ${evaluation.firstClueSentence ?? ''}`);
+      }
     } else {
       setGentleHint(evaluation.message);
       setWhyItFits(null);
+      if (soundEnabled) {
+        playGentleNudgeChime();
+      }
+      if (voiceEnabled) {
+        speakText(evaluation.message);
+      }
     }
   };
 
@@ -190,6 +230,13 @@ export function BuildView({
     () => remainingTrayCards.find((c) => c.id === selectedSpeciesId) ?? null,
     [remainingTrayCards, selectedSpeciesId],
   );
+
+  const peekAnimal = useMemo(
+    () => remainingTrayCards.find((c) => c.id === peekAnimalId) ?? null,
+    [remainingTrayCards, peekAnimalId],
+  );
+
+  const speechAvailable = isSpeechSupported();
 
   if (isDealing) {
     return (
@@ -315,10 +362,22 @@ export function BuildView({
         <div
           role="status"
           aria-live="polite"
-          className="rounded-2xl bg-amber-50/95 border border-amber-200 px-4 py-3.5 flex items-start gap-3 text-amber-950 animate-branch-in"
+          className="rounded-2xl bg-amber-50/95 border border-amber-200 px-4 py-3.5 flex items-center justify-between gap-3 text-amber-950 animate-branch-in"
         >
-          <Info className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-          <p className="text-sm sm:text-[15px] leading-relaxed">{gentleHint}</p>
+          <div className="flex items-start gap-3 min-w-0">
+            <Info className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+            <p className="text-sm sm:text-[15px] leading-relaxed">{gentleHint}</p>
+          </div>
+          {speechAvailable && (
+            <button
+              type="button"
+              onClick={() => speakText(gentleHint)}
+              aria-label="Read hint aloud"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-white/90 border border-amber-200 text-amber-800 hover:bg-amber-100/70 transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+            >
+              <Volume2 className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
       )}
 
@@ -342,14 +401,30 @@ export function BuildView({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onOpenSpecies(whyItFits.animal)}
-            className="inline-flex items-center justify-center gap-1.5 px-4 h-11 rounded-xl bg-white border border-teal-300 text-teal-900 text-sm font-semibold hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <BookOpen className="w-4 h-4 text-teal-700" aria-hidden="true" />
-            <span>Read full card</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {speechAvailable && (
+              <button
+                type="button"
+                onClick={() =>
+                  speakText(
+                    `Why ${whyItFits.animal.name} fits here. ${whyItFits.firstClueSentence}`,
+                  )
+                }
+                aria-label="Read why it fits aloud"
+                className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-white border border-teal-200 text-teal-800 hover:bg-teal-50 transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+              >
+                <Volume2 className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onOpenSpecies(whyItFits.animal)}
+              className="inline-flex items-center justify-center gap-1.5 px-4 h-11 rounded-xl bg-white border border-teal-300 text-teal-900 text-sm font-semibold hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <BookOpen className="w-4 h-4 text-teal-700" aria-hidden="true" />
+              <span>Read full card</span>
+            </button>
+          </div>
         </section>
       )}
 
@@ -357,6 +432,7 @@ export function BuildView({
       <TreeCanvas
         root={miniTree}
         mode="build"
+        stageCatalog={stageCatalog}
         orientation={orientation}
         onOrientationChange={onOrientationChange}
         expandedIds={expandedIds}
@@ -366,6 +442,10 @@ export function BuildView({
         animationSpeed={animationSpeed}
         onAnimationSpeedChange={onAnimationSpeedChange}
         animateTrigger={buildAnimTrigger}
+        soundEnabled={soundEnabled}
+        onToggleSound={onToggleSound}
+        voiceEnabled={voiceEnabled}
+        onToggleVoice={onToggleVoice}
         onSelectSpecies={onOpenSpecies}
         placedBySlotId={placedBySlotId}
         justPlacedSlotId={justPlacedSlotId}
@@ -383,9 +463,50 @@ export function BuildView({
       {remainingTrayCards.length > 0 && (
         <section
           aria-label="Animal cards tray"
-          className="sticky bottom-2 z-20 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/95 shadow-lg px-3 py-2 sm:px-3.5 sm:py-2.5"
+          className="sticky bottom-2 z-20 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/95 shadow-lg px-3 py-2 sm:px-3.5 sm:py-2.5 space-y-2"
         >
-          <div className="flex items-center justify-between gap-2 mb-1.5">
+          {/* Optional Mystery Clue Peek banner (guaranteed taxonomy-free!) */}
+          {peekAnimal && (
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="mystery-clue-bar"
+              className="rounded-xl bg-teal-50/85 border border-teal-200/80 px-3 py-2 flex items-center justify-between gap-2.5 animate-branch-in"
+            >
+              <div className="min-w-0 text-xs sm:text-[13px] text-slate-800 leading-snug">
+                <span className="font-semibold text-teal-900">
+                  Mystery clue · {peekAnimal.name}:
+                </span>{' '}
+                <span>{getMysteryClueForAnimal(peekAnimal)}</span>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                {speechAvailable && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      speakText(
+                        `Clue for ${peekAnimal.name}: ${getMysteryClueForAnimal(peekAnimal)}`,
+                      )
+                    }
+                    aria-label={`Read clue for ${peekAnimal.name} aloud`}
+                    className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-teal-800 hover:bg-teal-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                  >
+                    <Volume2 className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPeekAnimalId(null)}
+                  aria-label="Close mystery clue"
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-white/80 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                >
+                  <X className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-700">
               Animals to place ({remainingTrayCards.length})
             </span>
@@ -395,7 +516,7 @@ export function BuildView({
               </span>
             ) : (
               <span className="text-xs text-slate-500 hidden sm:inline">
-                Drag a card or select with tap / Enter / Space
+                Drag a card, tap to select, or tap the magnifier for a clue
               </span>
             )}
           </div>
@@ -406,36 +527,58 @@ export function BuildView({
           >
             {remainingTrayCards.map((animal) => {
               const isSelected = selectedSpeciesId === animal.id;
+              const isPeeking = peekAnimalId === animal.id;
               return (
-                <button
-                  key={animal.id}
-                  type="button"
-                  draggable
-                  aria-pressed={isSelected}
-                  data-testid={`tray-card-${animal.id}`}
-                  onClick={() => {
-                    setSelectedSpeciesId((prev) => (prev === animal.id ? null : animal.id));
-                    setGentleHint(null);
-                  }}
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData('text/plain', animal.id);
-                    e.dataTransfer.effectAllowed = 'move';
-                    setSelectedSpeciesId(animal.id);
-                  }}
-                  className={`w-[128px] shrink-0 rounded-2xl border p-1.5 sm:p-2 text-left transition-all duration-150 cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 ${
-                    isSelected
-                      ? 'border-teal-600 bg-teal-50/90 ring-2 ring-teal-500/35 -translate-y-0.5 shadow-sm'
-                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
-                  }`}
-                >
-                  <SpeciesPortrait species={animal} size="md" className="h-[54px] sm:h-[66px] mb-1.5" />
-                  <span className="block text-xs font-semibold text-slate-900 leading-snug truncate">
-                    {animal.name}
-                  </span>
-                  <span className="block text-[11px] text-slate-600 leading-tight mt-0.5 line-clamp-2">
-                    {animal.habitat}
-                  </span>
-                </button>
+                <div key={animal.id} className="relative w-[132px] shrink-0">
+                  <button
+                    type="button"
+                    draggable
+                    aria-pressed={isSelected}
+                    data-testid={`tray-card-${animal.id}`}
+                    onClick={() => {
+                      setSelectedSpeciesId((prev) => (prev === animal.id ? null : animal.id));
+                      setGentleHint(null);
+                    }}
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData('text/plain', animal.id);
+                      e.dataTransfer.effectAllowed = 'move';
+                      setSelectedSpeciesId(animal.id);
+                    }}
+                    className={`w-full rounded-2xl border p-1.5 sm:p-2 text-left transition-all duration-150 cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 ${
+                      isSelected
+                        ? 'border-teal-600 bg-teal-50/90 ring-2 ring-teal-500/35 -translate-y-0.5 shadow-sm'
+                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
+                    }`}
+                  >
+                    <SpeciesPortrait species={animal} size="md" className="h-[54px] sm:h-[66px] mb-1.5" />
+                    <span className="block text-xs font-semibold text-slate-900 leading-snug truncate">
+                      {animal.name}
+                    </span>
+                    <span className="block text-[11px] text-slate-600 leading-tight mt-0.5 line-clamp-2">
+                      {animal.habitat}
+                    </span>
+                  </button>
+
+                  {/* Mystery Clue Peek button (never selects or places the card) */}
+                  <button
+                    type="button"
+                    aria-pressed={isPeeking}
+                    aria-label={`Peek mystery clue for ${animal.name}`}
+                    title="Peek mystery clue"
+                    data-testid={`peek-clue-${animal.id}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPeekAnimalId((prev) => (prev === animal.id ? null : animal.id));
+                    }}
+                    className={`absolute top-2.5 right-2.5 z-10 inline-flex items-center justify-center w-7 h-7 rounded-full border shadow-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+                      isPeeking
+                        ? 'bg-teal-700 border-teal-700 text-white'
+                        : 'bg-white/95 border-slate-200/90 text-slate-600 hover:bg-teal-50 hover:text-teal-800 hover:border-teal-300'
+                    }`}
+                  >
+                    <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
               );
             })}
           </div>

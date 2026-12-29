@@ -1,6 +1,6 @@
 {
   "name": "Tree of Life Explorer and Builder",
-  "description": "A calm, kid-friendly interactive guide to explore how 100 real animals connect across the tree of life and build branches hands-on.",
+  "description": "A calm, kid-friendly interactive guide to explore how 300 real animals connect across the tree of life and build branches hands-on.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
