@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Compass, Puzzle, RefreshCw, AlertCircle, Leaf } from 'lucide-react';
+import { Compass, Puzzle, FlaskConical, RefreshCw, AlertCircle, Leaf } from 'lucide-react';
 import type { SpeciesRecord } from './types/species';
 import {
   buildTaxonomyTree,
@@ -20,10 +20,11 @@ import { computeTimeMachineHighlight } from './utils/scienceEngine';
 import { stopSpeaking } from './utils/soundAndSpeech';
 import { ExploreView } from './components/ExploreView';
 import { BuildView } from './components/BuildView';
+import { DiscoveryLabView } from './components/DiscoveryLabView';
 import { SpeciesModal } from './components/SpeciesModal';
 import type { TreeOrientation } from './components/TreeCanvas';
 
-type AppTab = 'explore' | 'build';
+type AppTab = 'explore' | 'build' | 'lab';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('explore');
@@ -244,6 +245,17 @@ export default function App() {
     [runHighlightPath],
   );
 
+  const handleCompareFromLab = useCallback(
+    (firstId: string, secondId: string) => {
+      stopSpeaking();
+      setActiveTab('explore');
+      setFirstAnimalId(firstId);
+      setSecondAnimalId(secondId);
+      runHighlightPath(firstId, secondId);
+    },
+    [runHighlightPath],
+  );
+
   const handleClearComparison = () => {
     setFirstAnimalId('');
     setSecondAnimalId('');
@@ -292,7 +304,7 @@ export default function App() {
           <nav
             role="tablist"
             aria-label="Learning modes"
-            className="inline-flex items-center p-1 rounded-2xl bg-slate-100/90 border border-slate-200/70 self-start sm:self-auto"
+            className="inline-flex flex-wrap items-center p-1 rounded-2xl bg-slate-100/90 border border-slate-200/70 self-start sm:self-auto gap-0.5"
           >
             <button
               type="button"
@@ -301,7 +313,7 @@ export default function App() {
               aria-selected={activeTab === 'explore'}
               aria-controls="panel-explore"
               onClick={() => handleTabChange('explore')}
-              className={`inline-flex items-center gap-2 px-4 py-2 min-h-[42px] rounded-xl text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+              className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[42px] rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
                 activeTab === 'explore'
                   ? 'bg-white text-teal-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -318,7 +330,7 @@ export default function App() {
               aria-selected={activeTab === 'build'}
               aria-controls="panel-build"
               onClick={() => handleTabChange('build')}
-              className={`inline-flex items-center gap-2 px-4 py-2 min-h-[42px] rounded-xl text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+              className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[42px] rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
                 activeTab === 'build'
                   ? 'bg-white text-teal-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -326,6 +338,24 @@ export default function App() {
             >
               <Puzzle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Build the branch</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              id="tab-lab"
+              data-testid="tab-discovery-lab"
+              aria-selected={activeTab === 'lab'}
+              aria-controls="panel-lab"
+              onClick={() => handleTabChange('lab')}
+              className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[42px] rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+                activeTab === 'lab'
+                  ? 'bg-white text-teal-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <FlaskConical className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Discovery Lab</span>
             </button>
           </nav>
         </div>
@@ -455,7 +485,7 @@ export default function App() {
                   onOpenSpecies={setActiveSpeciesModal}
                 />
               </div>
-            ) : (
+            ) : activeTab === 'build' ? (
               <div id="panel-build" role="tabpanel" aria-labelledby="tab-build">
                 <BuildView
                   allSpecies={speciesList}
@@ -469,6 +499,14 @@ export default function App() {
                   voiceEnabled={voiceEnabled}
                   onToggleVoice={handleToggleVoice}
                   onOpenSpecies={setActiveSpeciesModal}
+                />
+              </div>
+            ) : (
+              <div id="panel-lab" role="tabpanel" aria-labelledby="tab-lab">
+                <DiscoveryLabView
+                  speciesList={speciesList}
+                  onOpenSpecies={setActiveSpeciesModal}
+                  onCompareOnTree={handleCompareFromLab}
                 />
               </div>
             )}
