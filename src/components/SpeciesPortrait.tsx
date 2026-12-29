@@ -1074,7 +1074,7 @@ export function SpeciesPortrait({
     size === 'sm'
       ? 'w-11 h-11 rounded-xl'
       : size === 'lg'
-        ? 'w-full h-36 sm:h-44 rounded-2xl'
+        ? 'w-full h-48 sm:h-56 rounded-2xl'
         : 'w-full h-24 rounded-xl';
 
   const hasCustomUrl = Boolean(species.imageUrl && species.imageUrl.trim().length > 0);
@@ -1090,34 +1090,15 @@ export function SpeciesPortrait({
           alt={species.name}
           referrerPolicy="no-referrer"
           loading="lazy"
+          decoding="async"
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-cover object-center"
         />
       </div>
     );
   }
 
-  // If a real photo URL was provided and failed to load, show a soft coloured tile with the animal's initial.
-  if (hasCustomUrl && imgFailed) {
-    const initial = (species.name.trim()[0] || '?').toUpperCase();
-    return (
-      <div
-        className={`flex items-center justify-center shrink-0 font-display font-semibold select-none ${sizeClass} ${className}`}
-        style={{
-          background: `linear-gradient(135deg, ${palette.hexBg} 0%, #FFFFFF 100%)`,
-          color: palette.hexInk,
-        }}
-        role="img"
-        aria-label={species.name}
-      >
-        <span className={size === 'lg' ? 'text-6xl' : size === 'sm' ? 'text-lg' : 'text-3xl'}>
-          {initial}
-        </span>
-      </div>
-    );
-  }
-
-  // Friendly storybook illustration placeholder tailored to the animal
+  // Friendly storybook illustration fallback when offline or if no photo is available
   return (
     <div
       className={`relative flex items-center justify-center overflow-hidden shrink-0 ${sizeClass} ${className}`}

@@ -92,6 +92,25 @@ export function SpeciesModal({
           }}
         >
           <SpeciesPortrait species={species} size="lg" className="shadow-sm border border-white/80" />
+          {species.imageUrl && (species.photoCredit || species.photoLicense) && (
+            <p
+              data-testid="species-photo-credit"
+              className="mt-1.5 text-[11px] text-slate-500 text-right leading-tight"
+            >
+              Photo:{' '}
+              <span className="font-medium text-slate-600">
+                {species.photoCredit || 'Wikimedia Commons'}
+              </span>
+              {species.photoLicense && (
+                <>
+                  <span aria-hidden="true" className="mx-1 text-slate-300">
+                    ·
+                  </span>
+                  <span>{species.photoLicense}</span>
+                </>
+              )}
+            </p>
+          )}
 
           <div className="mt-3 flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">

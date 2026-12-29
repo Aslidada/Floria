@@ -93,6 +93,7 @@ test('public/species.json contains 300 valid unique animals with wide taxonomic 
     assert.ok(classes.has(requiredClass), `dataset should include class ${requiredClass}`);
   }
 
+  const openLicensePattern = /^(Public Domain|CC0 \(Public Domain\)|CC BY(?:-SA)?\s*[0-9.]+)/i;
   for (const s of realSpecies) {
     assert.ok(s.name.length > 0);
     assert.ok(s.genus.length > 0);
@@ -100,6 +101,18 @@ test('public/species.json contains 300 valid unique animals with wide taxonomic 
     assert.ok(s.habitat.length > 0);
     assert.ok(s.clues.length > 10);
     assert.ok(s.cousin.length > 10);
+    assert.ok(
+      s.imageUrl.startsWith('https://'),
+      `expected https imageUrl for ${s.name}, got "${s.imageUrl}"`,
+    );
+    assert.ok(
+      s.photoCredit && s.photoCredit.trim().length > 0,
+      `expected photoCredit for ${s.name}`,
+    );
+    assert.ok(
+      s.photoLicense && openLicensePattern.test(s.photoLicense),
+      `expected open-licensed photoLicense for ${s.name}, got "${s.photoLicense}"`,
+    );
   }
 });
 

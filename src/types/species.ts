@@ -12,6 +12,8 @@ export interface SpeciesRecord {
   clues: string;
   cousin: string;
   imageUrl: string;
+  photoCredit?: string;
+  photoLicense?: string;
 }
 
 export type TaxonomyRank =
