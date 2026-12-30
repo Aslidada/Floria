@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom';
 import { Compass, Puzzle, RefreshCw, AlertCircle, Leaf } from 'lucide-react';
 import type { SpeciesRecord } from './types/species';
@@ -29,6 +29,16 @@ import type { TreeOrientation } from './components/TreeCanvas';
 import { LandingPage } from './pages/LandingPage';
 import { FieldGuidePage } from './pages/FieldGuidePage';
 import { AnimalDetailPage } from './pages/AnimalDetailPage';
+
+// Dev-only studio walkthrough — Vite replaces import.meta.env.DEV with false during
+// production builds so src/dev/* is completely tree-shaken out of dist/.
+const DevTeachMeDrawer = import.meta.env.DEV
+  ? lazy(() =>
+      import('./dev/DevTeachMeDrawer').then((mod) => ({
+        default: mod.DevTeachMeDrawer,
+      })),
+    )
+  : null;
 
 type TreeModeTab = 'explore' | 'build';
 
@@ -719,6 +729,13 @@ export default function App() {
         onStartPath={handleStartPathFromModal}
         onFinishPath={handleFinishPathFromModal}
       />
+
+      {/* AI Studio Dev-Only Teach Me Walkthrough (zero bytes in published builds) */}
+      {DevTeachMeDrawer && (
+        <Suspense fallback={null}>
+          <DevTeachMeDrawer speciesCount={speciesList.length} />
+        </Suspense>
+      )}
     </SiteLayout>
   );
 }
