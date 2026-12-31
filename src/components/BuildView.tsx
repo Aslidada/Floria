@@ -46,6 +46,8 @@ interface BuildViewProps {
   voiceEnabled: boolean;
   onToggleVoice: () => void;
   onOpenSpecies: (species: SpeciesRecord) => void;
+  onStampSpecies?: (speciesId: string) => void;
+  onRoundComplete?: () => void;
 }
 
 interface WhyItFitsState {
@@ -66,6 +68,8 @@ export function BuildView({
   voiceEnabled,
   onToggleVoice,
   onOpenSpecies,
+  onStampSpecies,
+  onRoundComplete,
 }: BuildViewProps) {
   const [isDealing, setIsDealing] = useState(true);
   const [roundSpecies, setRoundSpecies] = useState<SpeciesRecord[]>([]);
@@ -219,6 +223,10 @@ export function BuildView({
 
     if (evaluation.isCorrect) {
       setPlacedBySlotId((prev) => ({ ...prev, [slotId]: animal }));
+      onStampSpecies?.(animal.id);
+      if (totalInRound > 0 && placedCount + 1 === totalInRound) {
+        onRoundComplete?.();
+      }
       setJustPlacedSlotId(slotId);
       setSelectedSpeciesId(null);
       setPeekAnimalId((prev) => (prev === animal.id ? null : prev));

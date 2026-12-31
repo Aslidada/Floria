@@ -25,7 +25,7 @@ import { DualLineageStrip } from './DualLineageStrip';
 import { TreeCanvas } from './TreeCanvas';
 import type { TreeOrientation } from './TreeCanvas';
 
-type ExploreToolPanel = 'none' | 'compare' | 'traits' | 'time';
+type ExploreToolPanel = 'none' | 'find' | 'compare' | 'traits' | 'time';
 
 interface ExploreViewProps {
   speciesList: SpeciesRecord[];
@@ -57,6 +57,7 @@ interface ExploreViewProps {
   onHighlightPath: () => void;
   onQuickComparePair: (firstId: string, secondId: string) => void;
   onShowEvolutionaryRelationship: (firstId: string, secondId: string) => void;
+  onFocusSingleSpecies: (speciesId: string) => void;
   onClearComparison: () => void;
   activeTraitLens: TraitLensId;
   traitHighlight: TraitHighlightResult | null;
@@ -102,6 +103,7 @@ export function ExploreView({
   onToggleFullComparisonTree,
   onQuickComparePair,
   onShowEvolutionaryRelationship,
+  onFocusSingleSpecies,
   onClearComparison,
   activeTraitLens,
   traitHighlight,
@@ -222,6 +224,15 @@ export function ExploreView({
     }
   };
 
+  const handleFindAnimalSelect = (nextId: string) => {
+    if (!nextId) {
+      onClearComparison();
+      return;
+    }
+    onFocusSingleSpecies(nextId);
+    setActiveTool('none');
+  };
+
   const handleResetAll = () => {
     setActiveTool('none');
     onResetTree();
@@ -304,6 +315,23 @@ export function ExploreView({
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
+            data-testid="tool-find-btn"
+            aria-expanded={activeTool === 'find'}
+            onClick={() => handleToggleTool('find')}
+            className={`inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+              activeTool === 'find'
+                ? 'bg-teal-700 border-teal-700 text-white shadow-2xs'
+                : showFocusedSingleAnimalStrip
+                  ? 'bg-teal-50 border-teal-300 text-teal-900 hover:bg-teal-100/75'
+                  : 'bg-white border-slate-200 text-slate-700 hover:bg-teal-50/70 hover:border-teal-200 hover:text-teal-900'
+            }`}
+          >
+            <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Find</span>
+          </button>
+
+          <button
+            type="button"
             data-testid="tool-compare-btn"
             aria-expanded={activeTool === 'compare'}
             onClick={() => handleToggleTool('compare')}
@@ -332,7 +360,7 @@ export function ExploreView({
                   : 'bg-white border-slate-200 text-slate-700 hover:bg-teal-50/70 hover:border-teal-200 hover:text-teal-900'
             }`}
           >
-            <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>{activeTraitMeta && !comparison ? activeTraitMeta.label : 'Traits'}</span>
           </button>
 
@@ -354,6 +382,35 @@ export function ExploreView({
       </div>
 
       {/* Single Active Tool Drawer (never stacks multiple tools at once) */}
+      {activeTool === 'find' && (
+        <div
+          data-testid="find-tool-drawer"
+          className="px-3 sm:px-4 py-3 bg-[#F9FBFA] border-b border-slate-200/80 animate-branch-in shrink-0"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
+            <div className="flex-1 max-w-md">
+              <AnimalSearchPicker
+                id="find-single-animal"
+                label="Jump straight to any animal on the tree"
+                placeholder="Type an animal (e.g. Penguin, Orca, Jellyfish, Komodo)…"
+                speciesList={sortedSpecies}
+                selectedId={showFocusedSingleAnimalStrip ? firstAnimalId : ''}
+                onChange={handleFindAnimalSelect}
+                accent="amber"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTool('none')}
+              className="inline-flex items-center justify-center gap-1 px-3 h-10 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-semibold hover:bg-slate-50 cursor-pointer shrink-0 self-start sm:self-end"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Close</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {activeTool === 'compare' && (
         <div
           data-testid="compare-tool-drawer"

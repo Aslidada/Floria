@@ -834,6 +834,66 @@ export function getDualLineageSummary(species: SpeciesRecord): DualLineageSummar
   return { classificationSteps, evolutionarySteps };
 }
 
+export interface LineageBadgeExplanation {
+  title: string;
+  scientificName: string;
+  categoryLabel: string;
+  summary: string;
+  realWorldScale?: string;
+}
+
+const RANK_FALLBACK_SUMMARIES: Record<TaxonomyRank, string> = {
+  root: 'Every living creature on Earth traces back to ancient shared origins on one giant Tree of Life.',
+  kingdom: 'A giant top-level group of living things — all animals belong to Kingdom Animalia.',
+  phylum: 'A major body-plan branch grouping animals built on the same fundamental blueprint.',
+  class: 'A big animal group sharing major body traits like feathers, fur, scales, or jointed legs.',
+  order: 'A closer branch inside a Class grouping animals with similar lifestyles, diets, or body designs.',
+  family: 'A tight evolutionary family of close relatives — like all cats (Felidae) or all penguins (Spheniscidae).',
+  genus: 'The closest living cousin group — always the first italic word in an animal’s two-part scientific name.',
+  clade: 'A real common-ancestor branch uniting an ancient ancestor and all of its living descendants.',
+  species: 'A distinct kind of living organism.',
+};
+
+/**
+ * Resolves a concise, scientifically accurate kid-friendly explainer for any badge
+ * in the Dual-Row ID Strip (both formal ranks and evolutionary common-ancestor clades).
+ */
+export function getLineageBadgeExplanation(badge: LineageBadge): LineageBadgeExplanation {
+  if (badge.isClade) {
+    const cladeKey = badge.label.toLowerCase();
+    const cladeDef =
+      EVOLUTIONARY_CLADES[cladeKey] ??
+      Object.values(EVOLUTIONARY_CLADES).find(
+        (c) => c.scientificName.toLowerCase() === cladeKey,
+      );
+    if (cladeDef) {
+      return {
+        title: cladeDef.commonName,
+        scientificName: cladeDef.scientificName,
+        categoryLabel: 'Common Ancestor',
+        summary: `${cladeDef.kidSummary} ${cladeDef.evolutionNote}`,
+        realWorldScale: cladeDef.realWorldScale,
+      };
+    }
+  }
+
+  const meta = getTaxonMeta(badge.rank, badge.label);
+  const title =
+    badge.rank === 'genus'
+      ? meta?.commonName
+        ? `${badge.label} (${meta.commonName})`
+        : badge.label
+      : meta?.commonName ?? badge.commonName ?? badge.label;
+
+  return {
+    title,
+    scientificName: badge.label,
+    categoryLabel: badge.isClade ? 'Common Ancestor' : badge.rankLabel,
+    summary: meta?.kidSummary ?? RANK_FALLBACK_SUMMARIES[badge.rank],
+    realWorldScale: meta?.realWorldScale,
+  };
+}
+
 function collectNodesByRankAndLabel(root: TreeNode): Map<string, TreeNode[]> {
   const map = new Map<string, TreeNode[]>();
   const walk = (node: TreeNode) => {

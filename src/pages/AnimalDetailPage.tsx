@@ -26,12 +26,14 @@ import { formatExploreCount, getTaxonMeta } from '../data/taxonomyRegistry';
 import { formatLatinName } from '../utils/taxonomy';
 import { isSpeechSupported, speakText, stopSpeaking } from '../utils/soundAndSpeech';
 import { SpeciesPortrait } from '../components/SpeciesPortrait';
+import { AnimalCallPlayer } from '../components/AnimalCallPlayer';
 
 interface AnimalDetailPageProps {
   speciesList: SpeciesRecord[];
   loadState: 'loading' | 'ready' | 'error';
   errorMessage: string;
   onRetry: () => void;
+  onStampSpecies?: (speciesId: string) => void;
 }
 
 export function AnimalDetailPage({
@@ -39,6 +41,7 @@ export function AnimalDetailPage({
   loadState,
   errorMessage,
   onRetry,
+  onStampSpecies,
 }: AnimalDetailPageProps) {
   const { slug } = useParams<{ slug: string }>();
 
@@ -50,6 +53,12 @@ export function AnimalDetailPage({
     () => getSpeciesBySlug(speciesList, slug),
     [speciesList, slug],
   );
+
+  useEffect(() => {
+    if (species?.id) {
+      onStampSpecies?.(species.id);
+    }
+  }, [species?.id, onStampSpecies]);
 
   const ladder = useMemo(
     () => (species ? buildAnimalLadder(species, speciesList) : []),
@@ -225,6 +234,9 @@ export function AnimalDetailPage({
               </div>
               <p className="text-base text-[#172B24] leading-relaxed">{species.habitat}</p>
             </div>
+
+            {/* Verified Real Wildlife Call (shown only for species with open-licensed recordings) */}
+            <AnimalCallPlayer speciesId={species.id} speciesName={species.name} />
 
             {/* Primary Actions */}
             <div className="flex flex-wrap items-center gap-3 pt-1">

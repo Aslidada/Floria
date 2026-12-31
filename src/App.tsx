@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom';
-import { Compass, Puzzle, RefreshCw, AlertCircle, Leaf } from 'lucide-react';
+import { Compass, Puzzle, RefreshCw, AlertCircle, Leaf, Award, X } from 'lucide-react';
 import type { SpeciesRecord } from './types/species';
 import {
   buildTaxonomyTree,
@@ -27,12 +27,27 @@ import type { StageCatalogFile, StageCatalogMap } from './utils/stageCatalog';
 import { computeTraitHighlight } from './utils/traitExplorer';
 import type { TraitLensId } from './utils/traitExplorer';
 import { computeTimeMachineHighlight } from './utils/scienceEngine';
+import {
+  createEmptyPassportState,
+  evaluatePassportProgress,
+  getNewlyUnlockedBadges,
+  loadPassportState,
+  recordBuildRoundCompleted,
+  recordCommonAncestorsUsed,
+  recordComparedPair,
+  recordDiscoveredSpecies,
+  recordExploredEra,
+  savePassportState,
+  type PassportBadgeStatus,
+  type PassportState,
+} from './utils/passport';
 import { stopSpeaking } from './utils/soundAndSpeech';
 import { SiteLayout } from './components/SiteLayout';
 import { ExploreView } from './components/ExploreView';
 import { BuildView } from './components/BuildView';
 import { DiscoveryLabView } from './components/DiscoveryLabView';
 import { SpeciesModal } from './components/SpeciesModal';
+import { FieldPassportModal } from './components/FieldPassportModal';
 import type { TreeOrientation } from './components/TreeCanvas';
 import { LandingPage } from './pages/LandingPage';
 import { FieldGuidePage } from './pages/FieldGuidePage';
@@ -98,6 +113,8 @@ interface TreeWorkspaceProps {
   onSelectTimeMachineMya: (mya: number) => void;
   onToggleTimeMachine: () => void;
   onOpenSpecies: (species: SpeciesRecord) => void;
+  onStampSpecies: (speciesId: string) => void;
+  onBuildRoundComplete: () => void;
 }
 
 function TreeWorkspacePage(props: TreeWorkspaceProps) {
@@ -313,6 +330,7 @@ function TreeWorkspacePage(props: TreeWorkspaceProps) {
                 onHighlightPath={props.onHighlightPath}
                 onQuickComparePair={props.onQuickComparePair}
                 onShowEvolutionaryRelationship={handleShowRelated}
+                onFocusSingleSpecies={(id) => props.onFocusSingleSpecies(id)}
                 onClearComparison={props.onClearComparison}
                 activeTraitLens={props.activeTraitLens}
                 traitHighlight={props.traitHighlight}
@@ -343,6 +361,8 @@ function TreeWorkspacePage(props: TreeWorkspaceProps) {
                 voiceEnabled={props.voiceEnabled}
                 onToggleVoice={props.onToggleVoice}
                 onOpenSpecies={props.onOpenSpecies}
+                onStampSpecies={props.onStampSpecies}
+                onRoundComplete={props.onBuildRoundComplete}
               />
             </div>
           )}
@@ -383,6 +403,67 @@ export default function App() {
 
   // Shared modal state (used when tapping leaf species inside Tree / Build / Lab)
   const [activeSpeciesModal, setActiveSpeciesModal] = useState<SpeciesRecord | null>(null);
+
+  // Explorer Field Passport (100% browser localStorage, COPPA-safe)
+  const [passportState, setPassportState] = useState<PassportState>(() => loadPassportState());
+  const [passportOpen, setPassportOpen] = useState(false);
+  const [badgeToast, setBadgeToast] = useState<PassportBadgeStatus | null>(null);
+
+  const passportProgress = useMemo(
+    () => evaluatePassportProgress(passportState, speciesList),
+    [passportState, speciesList],
+  );
+
+  const updatePassport = useCallback(
+    (updater: (prev: PassportState) => PassportState) => {
+      setPassportState((prev) => {
+        const next = updater(prev);
+        if (next === prev) return prev;
+        savePassportState(next);
+        if (speciesList.length > 0) {
+          const newlyUnlocked = getNewlyUnlockedBadges(prev, next, speciesList);
+          if (newlyUnlocked.length > 0) {
+            setBadgeToast(newlyUnlocked[0]);
+          }
+        }
+        return next;
+      });
+    },
+    [speciesList],
+  );
+
+  useEffect(() => {
+    if (!badgeToast) return;
+    const timer = window.setTimeout(() => setBadgeToast(null), 4800);
+    return () => window.clearTimeout(timer);
+  }, [badgeToast]);
+
+  const handleStampSpecies = useCallback(
+    (speciesId: string) => {
+      if (!speciesId) return;
+      updatePassport((prev) => recordDiscoveredSpecies(prev, speciesId));
+    },
+    [updatePassport],
+  );
+
+  const handleBuildRoundComplete = useCallback(() => {
+    updatePassport((prev) => recordBuildRoundCompleted(prev));
+  }, [updatePassport]);
+
+  const handleResetPassport = useCallback(() => {
+    const empty = createEmptyPassportState();
+    savePassportState(empty);
+    setPassportState(empty);
+    setBadgeToast(null);
+  }, []);
+
+  const handleOpenSpeciesModal = useCallback(
+    (species: SpeciesRecord) => {
+      setActiveSpeciesModal(species);
+      updatePassport((prev) => recordDiscoveredSpecies(prev, species.id));
+    },
+    [updatePassport],
+  );
 
   const loadSpecies = useCallback(async () => {
     setLoadState('loading');
@@ -491,6 +572,9 @@ export default function App() {
       const nextRoot = nextMode === 'evolution' ? evolutionaryTreeRoot : classificationTreeRoot;
       setLearningMode(nextMode);
       setActiveCladeNodeId(null);
+      if (nextMode === 'evolution') {
+        updatePassport((prev) => recordCommonAncestorsUsed(prev));
+      }
 
       if (comparison && firstAnimalId && secondAnimalId) {
         const nextComp = computePathComparison(nextRoot, firstAnimalId, secondAnimalId);
@@ -533,6 +617,7 @@ export default function App() {
       timeMachineMya,
       activeTraitLens,
       getDefaultExpandedForMode,
+      updatePassport,
     ],
   );
 
@@ -595,6 +680,7 @@ export default function App() {
       setTimeMachineMya(mya);
       setActiveCladeNodeId(null);
       if (mya > 0) {
+        updatePassport((prev) => recordExploredEra(prev, mya));
         setTimeMachineOpen(true);
         setActiveTraitLens('all');
         setFirstAnimalId('');
@@ -609,7 +695,7 @@ export default function App() {
         setExploreExpandedIds(getDefaultExpandedForMode(learningMode));
       }
     },
-    [exploreTreeRoot, learningMode, getDefaultExpandedForMode],
+    [exploreTreeRoot, learningMode, getDefaultExpandedForMode, updatePassport],
   );
 
   const handleToggleTimeMachine = useCallback(() => {
@@ -632,6 +718,13 @@ export default function App() {
       if (modeOverride && modeOverride !== learningMode) {
         setLearningMode(modeOverride);
       }
+      updatePassport((prev) => {
+        let next = recordComparedPair(prev, idA, idB);
+        if (targetMode === 'evolution') {
+          next = recordCommonAncestorsUsed(next);
+        }
+        return next;
+      });
       setActiveCladeNodeId(null);
       setActiveTraitLens('all');
       setTimeMachineMya(0);
@@ -639,7 +732,7 @@ export default function App() {
       setShowFullComparisonTree(false);
       setExploreExpandedIds(new Set(result.expandedNodeIds));
     },
-    [learningMode, evolutionaryTreeRoot, classificationTreeRoot],
+    [learningMode, evolutionaryTreeRoot, classificationTreeRoot, updatePassport],
   );
 
   const handleHighlightPath = () => {
@@ -700,6 +793,13 @@ export default function App() {
       if (modeOverride && modeOverride !== learningMode) {
         setLearningMode(modeOverride);
       }
+      updatePassport((prev) => {
+        let next = recordDiscoveredSpecies(prev, speciesId);
+        if (targetMode === 'evolution') {
+          next = recordCommonAncestorsUsed(next);
+        }
+        return next;
+      });
       setActiveCladeNodeId(null);
       setActiveTraitLens('all');
       setTimeMachineMya(0);
@@ -709,7 +809,7 @@ export default function App() {
       setSecondAnimalId('');
       setExploreExpandedIds(new Set(leafNode.pathIds));
     },
-    [learningMode, evolutionaryTreeRoot, classificationTreeRoot],
+    [learningMode, evolutionaryTreeRoot, classificationTreeRoot, updatePassport],
   );
 
   const handleCompareFromLab = useCallback(
@@ -748,7 +848,11 @@ export default function App() {
   };
 
   return (
-    <SiteLayout>
+    <SiteLayout
+      passportStampCount={passportProgress.discoveredCount}
+      passportBadgeCount={passportProgress.unlockedBadgeCount}
+      onOpenPassport={() => setPassportOpen(true)}
+    >
       <Routes>
         <Route
           path="/"
@@ -781,6 +885,7 @@ export default function App() {
               loadState={loadState}
               errorMessage={errorMessage}
               onRetry={loadSpecies}
+              onStampSpecies={handleStampSpecies}
             />
           }
         />
@@ -835,7 +940,9 @@ export default function App() {
               timeMachineHighlight={timeMachineHighlight}
               onSelectTimeMachineMya={handleSelectTimeMachineMya}
               onToggleTimeMachine={handleToggleTimeMachine}
-              onOpenSpecies={setActiveSpeciesModal}
+              onOpenSpecies={handleOpenSpeciesModal}
+              onStampSpecies={handleStampSpecies}
+              onBuildRoundComplete={handleBuildRoundComplete}
             />
           }
         />
@@ -871,7 +978,7 @@ export default function App() {
               ) : (
                 <DiscoveryLabView
                   speciesList={speciesList}
-                  onOpenSpecies={setActiveSpeciesModal}
+                  onOpenSpecies={handleOpenSpeciesModal}
                   onCompareOnTree={handleCompareFromLab}
                 />
               )}
@@ -918,6 +1025,55 @@ export default function App() {
         onStartPath={handleStartPathFromModal}
         onFinishPath={handleFinishPathFromModal}
       />
+
+      {/* Explorer Field Passport Modal */}
+      <FieldPassportModal
+        open={passportOpen}
+        progress={passportProgress}
+        onClose={() => setPassportOpen(false)}
+        onOpenSpecies={(species) => {
+          setPassportOpen(false);
+          handleOpenSpeciesModal(species);
+        }}
+        onResetPassport={handleResetPassport}
+      />
+
+      {/* Subtle Badge Unlock Toast */}
+      {badgeToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="badge-unlock-toast"
+          className="fixed bottom-4 right-4 z-[55] max-w-sm rounded-2xl bg-[#14532D] text-white border border-[#22C55E]/40 shadow-xl px-4 py-3 flex items-center gap-3 animate-branch-in"
+        >
+          <span className="w-9 h-9 rounded-xl bg-amber-400 text-[#172B24] flex items-center justify-center shrink-0">
+            <Award className="w-5 h-5" aria-hidden="true" />
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setBadgeToast(null);
+              setPassportOpen(true);
+            }}
+            className="text-left min-w-0 flex-1 cursor-pointer focus-visible:outline-none focus-visible:underline"
+          >
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-200">
+              Field Passport Badge Earned!
+            </span>
+            <span className="block font-display font-bold text-sm text-white truncate">
+              {badgeToast.title}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setBadgeToast(null)}
+            aria-label="Dismiss badge notification"
+            className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-emerald-200 hover:text-white hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* AI Studio Dev-Only Teach Me Walkthrough (zero bytes in published builds) */}
       {DevTeachMeDrawer && (

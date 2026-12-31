@@ -6,8 +6,10 @@ import type { SpeciesRecord, TreeNode } from '../types/species';
 import {
   buildEvolutionaryTree,
   describeEvolutionaryRelationship,
+  getDualLineageSummary,
   getEvolutionaryPathSteps,
   getInitialEvolutionExpandedIds,
+  getLineageBadgeExplanation,
 } from './evolutionTree';
 import { computePathComparison, findSpeciesNode, ROOT_ID } from './taxonomy';
 import { resolveStageVisual, DEFAULT_STAGE_CATALOG_MAP } from './stageCatalog';
@@ -313,4 +315,28 @@ test('Chordata appears inside Deuterostomia above Vertebrata, bridges auto-open,
       );
     }
   }
+});
+
+test('getLineageBadgeExplanation returns rich kid-friendly explainers for clade and formal rank badges', () => {
+  const penguin = realSpecies.find((s) => s.id === 'emperor-penguin')!;
+  const lineage = getDualLineageSummary(penguin);
+
+  const archosaurBadge = lineage.evolutionarySteps.find((b) => b.label === 'Archosauria');
+  assert.ok(archosaurBadge, 'Penguin should include Archosauria badge');
+  const archosaurExp = getLineageBadgeExplanation(archosaurBadge);
+  assert.equal(archosaurExp.scientificName, 'Archosauria');
+  assert.ok(archosaurExp.summary.length > 30);
+
+  const phylumBadge = lineage.classificationSteps.find((b) => b.rankLabel === 'Phylum');
+  assert.ok(phylumBadge);
+  const phylumExp = getLineageBadgeExplanation(phylumBadge);
+  assert.equal(phylumExp.scientificName, 'Chordata');
+  assert.ok(phylumExp.summary.length > 20);
+  assert.ok(phylumExp.realWorldScale, 'Phylum Chordata should include real-world scale');
+
+  const genusBadge = lineage.classificationSteps.find((b) => b.rankLabel === 'Genus');
+  assert.ok(genusBadge);
+  const genusExp = getLineageBadgeExplanation(genusBadge);
+  assert.equal(genusExp.scientificName, penguin.genus);
+  assert.ok(genusExp.summary.length > 20);
 });

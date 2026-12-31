@@ -8,6 +8,7 @@ import { getSpeciesEngineeringProfile } from '../utils/scienceEngine';
 import { isSpeechSupported, speakText, stopSpeaking } from '../utils/soundAndSpeech';
 import { SpeciesPortrait } from './SpeciesPortrait';
 import { DualLineageStrip } from './DualLineageStrip';
+import { AnimalCallPlayer } from './AnimalCallPlayer';
 
 interface SpeciesModalProps {
   species: SpeciesRecord | null;
@@ -141,6 +142,9 @@ export function SpeciesModal({
             <span>
               <span className="font-medium text-slate-900">Habitat:</span> {species.habitat}
             </span>
+          </div>
+          <div className="mt-2.5">
+            <AnimalCallPlayer speciesId={species.id} speciesName={species.name} compact />
           </div>
         </div>
 

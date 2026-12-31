@@ -1,13 +1,21 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Leaf, Menu, X, ArrowRight } from 'lucide-react';
+import { Leaf, Menu, X, ArrowRight, Compass } from 'lucide-react';
 
 interface SiteLayoutProps {
   children: ReactNode;
+  passportStampCount?: number;
+  passportBadgeCount?: number;
+  onOpenPassport?: () => void;
 }
 
-export function SiteLayout({ children }: SiteLayoutProps) {
+export function SiteLayout({
+  children,
+  passportStampCount = 0,
+  passportBadgeCount = 0,
+  onOpenPassport,
+}: SiteLayoutProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const [scrolled, setScrolled] = useState(false);
@@ -82,19 +90,19 @@ export function SiteLayout({ children }: SiteLayoutProps) {
             : 'border-b border-transparent'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 h-16 sm:h-[72px] flex items-center justify-between gap-2 sm:gap-6 lg:gap-8">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 sm:h-[72px] flex items-center justify-between gap-1.5 sm:gap-6 lg:gap-8">
           {/* Zone 1: Single-line Brand Wordmark */}
           <Link
             to="/"
-            className="inline-flex items-center gap-2 sm:gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] focus-visible:ring-offset-2 rounded-xl"
+            className="inline-flex items-center gap-1.5 sm:gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] focus-visible:ring-offset-2 rounded-xl"
           >
             <span
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-2xl bg-[#16A34A] text-white flex items-center justify-center shrink-0 shadow-xs"
+              className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl sm:rounded-2xl bg-[#16A34A] text-white flex items-center justify-center shrink-0 shadow-xs"
               aria-hidden="true"
             >
               <Leaf className="w-4 h-4 sm:w-5 sm:h-5" />
             </span>
-            <span className="font-display text-base sm:text-xl font-bold tracking-tight text-[#172B24]">
+            <span className="font-display text-[15px] sm:text-xl font-bold tracking-tight text-[#172B24]">
               Taxonomy Explorer
             </span>
           </Link>
@@ -147,11 +155,27 @@ export function SiteLayout({ children }: SiteLayoutProps) {
             </Link>
           </nav>
 
-          {/* Zone 3: Primary Field Guide Action + Mobile Hamburger */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Zone 3: Field Passport + Primary Field Guide Action + Mobile Hamburger */}
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            {onOpenPassport && (
+              <button
+                type="button"
+                onClick={onOpenPassport}
+                data-testid="open-passport-btn"
+                aria-label={`Open Field Passport (${passportStampCount} animals stamped, ${passportBadgeCount} badges earned)`}
+                className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 h-9 sm:h-11 rounded-xl sm:rounded-2xl border border-[#DFD7BF] bg-white text-[#172B24] text-xs sm:text-sm font-semibold hover:bg-[#FAF5E4] hover:border-[#C9BFA0] whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] focus-visible:ring-offset-2"
+              >
+                <Compass className="w-4 h-4 text-[#15803D] shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">Passport</span>
+                <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] sm:min-w-[20px] sm:h-5 px-1 sm:px-1.5 rounded-full bg-[#ECFDF3] border border-[#BBF7D0] text-[10px] sm:text-[11px] font-bold text-[#14532D] tabular-nums">
+                  {passportStampCount}
+                </span>
+              </button>
+            )}
+
             <Link
               to="/animals"
-              className={`inline-flex items-center justify-center gap-1.5 px-3 sm:px-5 h-10 sm:h-11 rounded-2xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] focus-visible:ring-offset-2 ${
+              className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-5 h-9 sm:h-11 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] focus-visible:ring-offset-2 ${
                 isAnimalsActive
                   ? 'bg-[#14532D] text-white'
                   : 'bg-[#15803D] text-white hover:bg-[#166534]'
@@ -165,9 +189,9 @@ export function SiteLayout({ children }: SiteLayoutProps) {
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
               aria-expanded={mobileMenuOpen}
-              className="lg:hidden inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border border-[#E5DEC9] bg-white text-[#172B24] hover:bg-[#F5F1E3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] cursor-pointer shrink-0"
+              className="lg:hidden inline-flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl border border-[#E5DEC9] bg-white text-[#172B24] hover:bg-[#F5F1E3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] cursor-pointer shrink-0"
             >
-              <Menu className="w-5 h-5" aria-hidden="true" />
+              <Menu className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -253,6 +277,24 @@ export function SiteLayout({ children }: SiteLayoutProps) {
                 >
                   Discovery lab
                 </Link>
+                {onOpenPassport && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onOpenPassport();
+                    }}
+                    className="mt-1 flex items-center justify-between px-3 py-3 rounded-2xl text-base font-semibold text-[#14532D] bg-[#F2FAF6] border border-[#CBE4D4] hover:bg-[#E4F4EC] cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Compass className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+                      <span>Field Passport</span>
+                    </span>
+                    <span className="text-xs font-bold tabular-nums">
+                      {passportStampCount} stamps · {passportBadgeCount}/8
+                    </span>
+                  </button>
+                )}
               </nav>
             </div>
 
