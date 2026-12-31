@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom';
 import { Compass, Puzzle, RefreshCw, AlertCircle, Leaf, Award, X } from 'lucide-react';
+import { Analytics } from '@vercel/analytics/react';
 import type { SpeciesRecord } from './types/species';
 import {
   buildTaxonomyTree,
@@ -1081,6 +1082,9 @@ export default function App() {
           <DevTeachMeDrawer speciesCount={speciesList.length} />
         </Suspense>
       )}
+
+      {/* Vercel Web Analytics */}
+      <Analytics />
     </SiteLayout>
   );
 }
