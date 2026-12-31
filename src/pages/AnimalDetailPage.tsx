@@ -6,6 +6,7 @@ import {
   MapPin,
   Compass,
   Sparkles,
+  GitBranch,
   GitFork,
   Volume2,
   Wrench,
@@ -21,6 +22,7 @@ import {
 } from '../utils/fieldGuide';
 import { getSpeciesEngineeringProfile } from '../utils/scienceEngine';
 import { getClassPalette } from '../utils/classColors';
+import { formatExploreCount, getTaxonMeta } from '../data/taxonomyRegistry';
 import { formatLatinName } from '../utils/taxonomy';
 import { isSpeechSupported, speakText, stopSpeaking } from '../utils/soundAndSpeech';
 import { SpeciesPortrait } from '../components/SpeciesPortrait';
@@ -234,6 +236,15 @@ export function AnimalDetailPage({
                 <span>Trace on Tree of Life</span>
               </Link>
 
+              <Link
+                to={`/tree?view=evolution&focus=${encodeURIComponent(species.id)}`}
+                data-testid="detail-evolution-tree-link"
+                className="inline-flex items-center justify-center gap-2 px-4 h-12 rounded-2xl bg-[#F2FAF6] border border-[#BBDAC8] text-[#14532D] font-semibold text-sm hover:bg-[#E3F3EA] transition-colors whitespace-nowrap"
+              >
+                <GitBranch className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+                <span>Show common ancestors</span>
+              </Link>
+
               {speechAvailable && (
                 <button
                   type="button"
@@ -304,25 +315,40 @@ export function AnimalDetailPage({
                         : 'bg-white border-[#E6DFC8]'
                     }`}
                   >
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <div>
-                        <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#526B60]">
-                          {rung.rankLabel}
-                        </span>
-                        <span
-                          className={`font-display text-xl sm:text-2xl font-bold ${
-                            isFinal ? 'text-[#15803D]' : 'text-[#172B24]'
-                          } ${rung.italic ? 'italic' : ''}`}
-                        >
-                          {rung.value}
-                        </span>
-                      </div>
-                      <span className="text-xs font-semibold text-[#4B6359] tabular-nums">
-                        {rung.remainingCount === 1
-                          ? 'Just this species'
-                          : `${rung.remainingCount} animals in guide`}
-                      </span>
-                    </div>
+                    {(() => {
+                      const meta = getTaxonMeta(rung.rank, rung.value);
+                      const showCommon =
+                        meta?.commonName &&
+                        meta.commonName.toLowerCase() !== rung.value.toLowerCase();
+                      return (
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <div>
+                            <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#526B60]">
+                              {rung.rankLabel}
+                            </span>
+                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                              <span
+                                className={`font-display text-xl sm:text-2xl font-bold ${
+                                  isFinal ? 'text-[#15803D]' : 'text-[#172B24]'
+                                } ${rung.italic ? 'italic' : ''}`}
+                              >
+                                {rung.value}
+                              </span>
+                              {showCommon && (
+                                <span className="text-sm font-medium text-[#526B60]">
+                                  · {meta.commonName}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <span className="text-xs font-semibold text-[#4B6359] tabular-nums">
+                            {isFinal
+                              ? 'Just this animal'
+                              : formatExploreCount(rung.remainingCount)}
+                          </span>
+                        </div>
+                      );
+                    })()}
                     <p className="text-sm text-[#4B6359] mt-1 leading-relaxed">{rung.question}</p>
                   </div>
                 </li>

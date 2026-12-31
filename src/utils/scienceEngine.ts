@@ -17,7 +17,7 @@ export const TIME_MACHINE_STOPS: TimeMachineStop[] = [
     mya: 0,
     shortLabel: 'Today',
     eraName: 'Modern Earth',
-    headline: 'All 300 modern animal lineages thrive',
+    headline: 'All modern animal lineages thrive',
     story: 'From rainforest canopies to deep-sea vents, every branch on our Tree of Life is alive today.',
   },
   {
@@ -404,11 +404,17 @@ export function computeTimeMachineHighlight(
         }
         for (const ancestorId of node.pathIds) {
           survivingNodeIds.add(ancestorId);
-          // Expand down to Class level automatically so kids see surviving major groups cleanly
+          // Expand down to Class / major clade level automatically so kids see surviving groups cleanly
+          const lastEvoSegment = ancestorId.startsWith('evo:')
+            ? ancestorId.split('>').pop() ?? ''
+            : '';
           if (
             ancestorId === 'root' ||
             ancestorId.startsWith('kingdom:') ||
-            ancestorId.startsWith('phylum:')
+            ancestorId.startsWith('phylum:') ||
+            lastEvoSegment.startsWith('kingdom:') ||
+            lastEvoSegment.startsWith('clade:') ||
+            lastEvoSegment.startsWith('phylum:')
           ) {
             expandedNodeIds.add(ancestorId);
           }

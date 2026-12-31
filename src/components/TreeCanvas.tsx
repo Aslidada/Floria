@@ -18,8 +18,13 @@ import {
   Volume2,
   VolumeX,
   AudioLines,
+  SlidersHorizontal,
+  ChevronsUpDown,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import type { SpeciesRecord, TreeNode } from '../types/species';
+import { formatExploreCount, formatTaxonWithCommonName } from '../data/taxonomyRegistry';
 import { getClassPalette, NEUTRAL_PALETTE } from '../utils/classColors';
 import {
   ANIMATION_SPEED_OPTIONS,
@@ -89,6 +94,17 @@ interface TreeCanvasProps {
   selectedTraySpeciesId?: string | null;
   onAttemptSlotPlace?: (slotId: string, familyNode: TreeNode, droppedSpeciesId?: string) => void;
   canvasHint?: ReactNode;
+  /** Render seamlessly inside a parent unified card frame without a second outer border */
+  embedded?: boolean;
+  /** Optional tree-level expand/collapse & reset actions integrated into the canvas bar */
+  isAllExpanded?: boolean;
+  onToggleExpandAll?: () => void;
+  onResetTree?: () => void;
+  /** Optional single species ID to scroll directly into view when tracing one animal */
+  focusedSpeciesId?: string | null;
+  /** Optional full-screen mode state and toggle handler */
+  isFullScreen?: boolean;
+  onToggleFullScreen?: () => void;
 }
 
 const PRIMARY_LINE = '#0F766E';
@@ -142,6 +158,9 @@ function getLineColor(
   }
   if (node.rank === 'root') {
     return PRIMARY_LINE;
+  }
+  if (node.rank === 'clade') {
+    return '#1E7A56';
   }
   if (node.className) {
     return getClassPalette(node.className).accent;
@@ -205,8 +224,12 @@ function DirectLinePlaceholder({
   const isReached = depth < animDepth || (depth === animDepth && stationReached);
   const isCurrentStep = !isZoomingOut && depth === animDepth && stationReached;
   const isHorizontal = orientation === 'horizontal';
-  const widthClass = isLeaf ? 'w-[208px]' : 'w-[160px]';
-  const labelText = isBuildUnplaced ? 'Open branch' : node.label;
+  const widthClass = isLeaf ? 'w-[208px]' : 'w-[178px]';
+  const labelText = isBuildUnplaced
+    ? 'Open branch'
+    : node.rank !== 'root' && node.commonName
+      ? node.commonName
+      : node.label;
   const rankText = isBuildUnplaced ? 'Slot' : RANK_DISPLAY[node.rank];
 
   return (
@@ -455,6 +478,8 @@ function BranchRow({
         )}
         <button
           type="button"
+          data-node-id={node.id}
+          data-rank="species"
           onClick={() => onSelectSpecies?.(placedAnimal)}
           className={`w-[208px] shrink-0 min-h-[68px] p-2.5 rounded-2xl border flex items-center gap-2.5 text-left transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 ${tipBorderBg} ${tipOpacity} ${
             isJustPlaced ? 'animate-slot-pop' : bloomClass
@@ -474,7 +499,7 @@ function BranchRow({
     );
   }
 
-  // Branch Node (Life, Kingdom, Phylum, Class, Order, Family) — Fixed 160px wide
+  // Branch Node (Life, Kingdom, Phylum, Class, Order, Family, Genus, Clade) — Fixed 178px wide
   const totalCount = node.speciesList.length;
   const remainingCount = mode === 'build' ? countRemainingInSubtree(node, placedBySlotId) : totalCount;
   const countLabel =
@@ -482,14 +507,43 @@ function BranchRow({
       ? remainingCount === 0
         ? 'Complete'
         : `${remainingCount} to place`
-      : `${totalCount} species`;
+      : formatExploreCount(totalCount);
+
+  const hasDistinctCommonName = Boolean(
+    node.commonName &&
+      node.commonName.toLowerCase() !== node.label.toLowerCase(),
+  );
+  const primaryDisplayName =
+    node.rank === 'root'
+      ? node.label
+      : hasDistinctCommonName
+        ? node.commonName!
+        : node.label;
+  const secondaryScientificName =
+    node.rank === 'root'
+      ? node.commonName
+      : hasDistinctCommonName
+        ? node.label
+        : undefined;
+  const isGenusNode = node.rank === 'genus';
+  const nodeTitleTooltip = [
+    formatTaxonWithCommonName(node.label, node.commonName),
+    node.realWorldScale,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const isCladeNode = node.rank === 'clade';
 
   let cardStyle =
     node.rank === 'root'
       ? 'bg-gradient-to-br from-teal-700 to-emerald-800 border-teal-800 text-white shadow-sm'
-      : `bg-gradient-to-br ${palette.bg} ${palette.bgTo} ${palette.border} ${palette.text} hover:shadow-sm`;
+      : isCladeNode
+        ? 'bg-gradient-to-br from-[#F2FAF6] to-[#E2F3EA] border-[#88C2A2] text-[#123828] hover:shadow-sm'
+        : `bg-gradient-to-br ${palette.bg} ${palette.bgTo} ${palette.border} ${palette.text} hover:shadow-sm`;
 
-  let subtextStyle = node.rank === 'root' ? 'text-teal-100' : palette.subtext;
+  let subtextStyle =
+    node.rank === 'root' ? 'text-teal-100' : isCladeNode ? 'text-[#286649]' : palette.subtext;
   let opacityStyle = '';
 
   if (role === 'shared') {
@@ -534,12 +588,14 @@ function BranchRow({
         <button
           type="button"
           data-node-id={node.id}
+          data-rank={node.rank}
           aria-expanded={isExpanded}
+          title={nodeTitleTooltip}
           onClick={() => onToggleNode(node.id)}
-          className={`w-[160px] shrink-0 min-h-[68px] px-3 py-2.5 rounded-2xl border text-left transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 ${cardStyle} ${opacityStyle} ${bloomClass}`}
+          className={`w-[178px] shrink-0 min-h-[76px] px-3 py-2.5 rounded-2xl border text-left transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 ${cardStyle} ${opacityStyle} ${bloomClass}`}
         >
           <div className="flex items-center justify-between gap-1">
-            <span className={`rank-small-caps text-[11px] font-semibold leading-none ${subtextStyle}`}>
+            <span className={`rank-small-caps text-[10.5px] font-semibold leading-none ${subtextStyle}`}>
               {RANK_DISPLAY[node.rank]}
             </span>
             {isExpanded ? (
@@ -548,10 +604,23 @@ function BranchRow({
               <ChevronRight className={`w-4 h-4 shrink-0 ${subtextStyle}`} aria-hidden="true" />
             )}
           </div>
-          <div className="font-semibold text-[14px] leading-snug mt-1 truncate" title={node.label}>
-            {node.label}
+          <div
+            className={`font-semibold text-[13.5px] leading-snug mt-1 truncate ${
+              isGenusNode && !hasDistinctCommonName ? 'italic font-display' : ''
+            }`}
+          >
+            {primaryDisplayName}
           </div>
-          <div className={`text-[11px] tabular-nums mt-0.5 flex items-center gap-1 ${subtextStyle}`}>
+          {secondaryScientificName && (
+            <div
+              className={`text-[11px] leading-tight truncate opacity-85 ${
+                isGenusNode ? 'italic font-display' : ''
+              } ${subtextStyle}`}
+            >
+              {secondaryScientificName}
+            </div>
+          )}
+          <div className={`text-[11px] tabular-nums mt-1 flex items-center gap-1 ${subtextStyle}`}>
             {mode === 'build' && remainingCount === 0 && (
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-teal-700" aria-hidden="true" />
             )}
@@ -559,7 +628,7 @@ function BranchRow({
               className={
                 mode === 'build' && remainingCount === 0 && node.rank !== 'root'
                   ? 'font-semibold text-teal-800'
-                  : ''
+                  : 'truncate'
               }
             >
               {countLabel}
@@ -746,13 +815,41 @@ export function TreeCanvas({
   selectedTraySpeciesId = null,
   onAttemptSlotPlace,
   canvasHint,
+  embedded = false,
+  isAllExpanded = false,
+  onToggleExpandAll,
+  onResetTree,
+  focusedSpeciesId = null,
+  isFullScreen = false,
+  onToggleFullScreen,
 }: TreeCanvasProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const optionsMenuRef = useRef<HTMLDivElement>(null);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [contentSize, setContentSize] = useState({ width: 0, height: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [dragOverSlotId, setDragOverSlotId] = useState<string | null>(null);
   const dragOriginRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number } | null>(null);
+
+  // Close the View Options popover on outside click or Escape
+  useEffect(() => {
+    if (!optionsOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (optionsMenuRef.current && !optionsMenuRef.current.contains(e.target as Node)) {
+        setOptionsOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOptionsOpen(false);
+    };
+    window.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [optionsOpen]);
 
   // Direct-lines-only zoomed-in dot-tracking animation state
   const svgLinesRef = useRef<SVGSVGElement>(null);
@@ -760,7 +857,7 @@ export function TreeCanvas({
   const [localReplayCount, setLocalReplayCount] = useState(0);
   const [animPhase, setAnimPhase] = useState<'lines' | 'cards'>('cards');
   const [animStage, setAnimStage] = useState<'idle' | 'intro' | 'travel' | 'station' | 'zoomout'>('idle');
-  const [animDepth, setAnimDepth] = useState(7);
+  const [animDepth, setAnimDepth] = useState(16);
   const [stationReached, setStationReached] = useState(true);
   const [justBloomed, setJustBloomed] = useState(false);
   const [viewerCollapsed, setViewerCollapsed] = useState(false);
@@ -860,7 +957,7 @@ export function TreeCanvas({
     stopSpeaking();
     setAnimPhase('cards');
     setAnimStage('idle');
-    setAnimDepth(7);
+    setAnimDepth(16);
     setStationReached(true);
     setMeasuredEdges([]);
     resetContentTransform(userScale);
@@ -884,7 +981,7 @@ export function TreeCanvas({
       if (prefersReduced || targetMaxDepth <= 0) {
         setAnimPhase('cards');
         setAnimStage('idle');
-        setAnimDepth(7);
+        setAnimDepth(16);
         setStationReached(true);
         setMeasuredEdges([]);
         return;
@@ -1238,9 +1335,45 @@ export function TreeCanvas({
     return () => window.cancelAnimationFrame(frame);
   }, [comparison, orientation, root, animPhase]);
 
-  // In Vertical mode without an active comparison, center the root node horizontally at the top
+  // Smoothly center a single focused species in view when tracing from the Field Guide
   useEffect(() => {
-    if (orientation !== 'vertical' || comparison || animPhase === 'lines') return;
+    if (!focusedSpeciesId || comparison || animPhase === 'lines') return;
+    const container = scrollRef.current;
+    if (!container) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      const targetId = `species:${focusedSpeciesId}`;
+      const escapedId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(targetId) : targetId;
+      const nodeEl = container.querySelector<HTMLElement>(`[data-node-id="${escapedId}"]`);
+      if (!nodeEl) return;
+
+      const containerRect = container.getBoundingClientRect();
+      const nodeRect = nodeEl.getBoundingClientRect();
+      const targetTop =
+        container.scrollTop +
+        (nodeRect.top - containerRect.top) -
+        containerRect.height / 2 +
+        nodeRect.height / 2;
+      const targetLeft =
+        container.scrollLeft +
+        (nodeRect.left - containerRect.left) -
+        containerRect.width * 0.65 +
+        nodeRect.width / 2;
+
+      container.scrollTo({
+        top: Math.max(0, targetTop),
+        left: Math.max(0, targetLeft),
+        behavior: 'smooth',
+      });
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusedSpeciesId, comparison, orientation, root, animPhase]);
+
+  // Without an active comparison, keep the root node cleanly centered in view on initial load / reset / mode switch
+  useEffect(() => {
+    if (comparison || focusedSpeciesId || animPhase === 'lines') return;
+    if (orientation === 'horizontal' && expandedIds.size > 2) return;
     const container = scrollRef.current;
     if (!container) return;
 
@@ -1249,21 +1382,36 @@ export function TreeCanvas({
       if (!rootEl) return;
       const containerRect = container.getBoundingClientRect();
       const rootRect = rootEl.getBoundingClientRect();
-      const targetLeft =
-        container.scrollLeft +
-        (rootRect.left - containerRect.left) -
-        containerRect.width / 2 +
-        rootRect.width / 2;
 
-      container.scrollTo({
-        top: 0,
-        left: Math.max(0, targetLeft),
-        behavior: 'auto',
-      });
+      if (orientation === 'vertical') {
+        const targetLeft =
+          container.scrollLeft +
+          (rootRect.left - containerRect.left) -
+          containerRect.width / 2 +
+          rootRect.width / 2;
+
+        container.scrollTo({
+          top: 0,
+          left: Math.max(0, targetLeft),
+          behavior: 'auto',
+        });
+      } else {
+        const targetTop =
+          container.scrollTop +
+          (rootRect.top - containerRect.top) -
+          containerRect.height / 2 +
+          rootRect.height / 2;
+
+        container.scrollTo({
+          top: Math.max(0, targetTop),
+          left: 0,
+          behavior: 'auto',
+        });
+      }
     });
 
     return () => window.cancelAnimationFrame(frame);
-  }, [orientation, root, comparison]);
+  }, [orientation, root, comparison, animPhase, expandedIds.size]);
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== 'mouse' || e.button !== 0) return;
@@ -1303,10 +1451,22 @@ export function TreeCanvas({
   const handleZoomIn = () => onZoomChange(Math.min(150, zoom + 10));
   const handleZoomReset = () => onZoomChange(100);
 
+  const activeOptionsCount =
+    (orientation === 'vertical' ? 1 : 0) +
+    (animationSpeed !== 1 ? 1 : 0) +
+    (soundEnabled ? 1 : 0) +
+    (voiceEnabled ? 1 : 0);
+
   return (
-    <div className="rounded-3xl border border-slate-200/90 bg-white shadow-xs overflow-hidden flex flex-col">
-      {/* Canvas top bar: hint/step caption, orientation toggle, growth animation button, zoom controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 border-b border-slate-100 bg-slate-50/70">
+    <div
+      className={
+        embedded || isFullScreen
+          ? `bg-white flex flex-col${isFullScreen ? ' flex-1 min-h-0' : ''}`
+          : 'rounded-3xl border border-slate-200/90 bg-white shadow-xs overflow-hidden flex flex-col'
+      }
+    >
+      {/* Streamlined, kid-friendly Canvas Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2 border-b border-slate-100 bg-slate-50/75">
         <div className="text-xs text-slate-600 min-w-0">
           {animPhase === 'lines' && stepSummary ? (
             <div className="flex items-center gap-2.5" role="status" aria-live="polite">
@@ -1327,85 +1487,19 @@ export function TreeCanvas({
               </span>
             </div>
           ) : (
-            canvasHint ?? 'Drag or swipe to explore branches · Tap any node to open or fold'
+            <span className="text-slate-500">
+              {canvasHint ?? 'Tap any box to open or fold · Drag to look around'}
+            </span>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Orientation toggle: Horizontal (Landscape) vs Vertical (Portrait) */}
-          <div
-            className="inline-flex items-center p-0.5 rounded-xl bg-slate-200/75 border border-slate-200"
-            role="group"
-            aria-label="Tree orientation"
-          >
-            <button
-              type="button"
-              aria-pressed={orientation === 'horizontal'}
-              onClick={() => onOrientationChange('horizontal')}
-              className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
-                orientation === 'horizontal'
-                  ? 'bg-white text-teal-900 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Horizontal</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={orientation === 'vertical'}
-              onClick={() => onOrientationChange('vertical')}
-              className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
-                orientation === 'vertical'
-                  ? 'bg-white text-teal-900 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <ArrowDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Vertical</span>
-            </button>
-          </div>
-
-          {/* Granular animation speed toggle */}
-          <div
-            className="inline-flex items-center p-0.5 rounded-xl bg-slate-200/75 border border-slate-200"
-            role="group"
-            aria-label="Animation speed"
-          >
-            <span
-              className="inline-flex items-center justify-center pl-2 pr-1 text-slate-500"
-              title="Animation speed"
-              aria-hidden="true"
-            >
-              <Gauge className="w-3.5 h-3.5" />
-            </span>
-            {ANIMATION_SPEED_OPTIONS.map((spd) => {
-              const active = animationSpeed === spd;
-              return (
-                <button
-                  key={spd}
-                  type="button"
-                  aria-pressed={active}
-                  aria-label={`Animation speed ${spd}x`}
-                  onClick={() => onAnimationSpeedChange(spd)}
-                  className={`px-2 h-8 rounded-lg text-[11px] font-semibold tabular-nums transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
-                    active
-                      ? 'bg-white text-teal-900 shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {spd}×
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Watch it grow / Show tree now animation button */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {/* Manual-only Play journey / Show tree now animation control */}
           {animPhase === 'lines' ? (
             <button
               type="button"
               onClick={finishAnimationNow}
-              className="inline-flex items-center gap-1 px-3 h-9 rounded-xl border border-teal-300 bg-teal-50 text-teal-900 text-xs font-semibold hover:bg-teal-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 h-8 rounded-xl border border-teal-300 bg-teal-50 text-teal-900 text-xs font-semibold hover:bg-teal-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 cursor-pointer transition-colors whitespace-nowrap shrink-0"
             >
               <FastForward className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Show tree now</span>
@@ -1413,103 +1507,264 @@ export function TreeCanvas({
           ) : (
             <button
               type="button"
+              data-testid="play-journey-btn"
               onClick={() => setLocalReplayCount((c) => c + 1)}
               disabled={maxVisibleDepth === 0}
-              className="inline-flex items-center gap-1 px-3 h-9 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 hover:text-teal-800 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 h-8 rounded-xl border border-teal-200 bg-teal-50/70 text-teal-900 text-xs font-semibold hover:bg-teal-100/80 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 cursor-pointer transition-colors whitespace-nowrap shrink-0"
             >
               <Play className="w-3.5 h-3.5 shrink-0 text-teal-700" aria-hidden="true" />
-              <span>Watch it grow</span>
+              <span>Play journey</span>
             </button>
           )}
 
-          {/* Calm opt-in Sound & Read-aloud toggles (muted/off by default) */}
-          {(onToggleSound || (onToggleVoice && speechAvailable)) && (
-            <div className="flex items-center gap-1.5" role="group" aria-label="Audio controls">
-              {onToggleSound && (
-                <button
-                  type="button"
-                  aria-pressed={soundEnabled}
-                  data-testid="toggle-sound"
-                  onClick={onToggleSound}
-                  className={`inline-flex items-center gap-1.5 px-2.5 h-9 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
-                    soundEnabled
-                      ? 'bg-teal-50 border-teal-300 text-teal-900'
-                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                  }`}
-                >
-                  {soundEnabled ? (
-                    <Volume2 className="w-3.5 h-3.5 text-teal-700 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <VolumeX className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>Sound</span>
-                </button>
-              )}
-              {onToggleVoice && speechAvailable && (
-                <button
-                  type="button"
-                  aria-pressed={voiceEnabled}
-                  data-testid="toggle-voice"
-                  onClick={onToggleVoice}
-                  className={`inline-flex items-center gap-1.5 px-2.5 h-9 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
-                    voiceEnabled
-                      ? 'bg-teal-50 border-teal-300 text-teal-900'
-                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                  }`}
-                >
-                  <AudioLines
-                    className={`w-3.5 h-3.5 shrink-0 ${voiceEnabled ? 'text-teal-700' : 'text-slate-400'}`}
-                    aria-hidden="true"
-                  />
-                  <span>Read aloud</span>
-                </button>
-              )}
-            </div>
+          {/* Optional Expand / Collapse all */}
+          {onToggleExpandAll && (
+            <button
+              type="button"
+              onClick={onToggleExpandAll}
+              className="inline-flex items-center gap-1 px-2.5 h-8 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+            >
+              <ChevronsUpDown className="w-3.5 h-3.5 text-slate-500 shrink-0" aria-hidden="true" />
+              <span>{isAllExpanded ? 'Fold all' : 'Open all'}</span>
+            </button>
           )}
 
-          {/* Zoom controls */}
-          <div className="flex items-center gap-1" role="group" aria-label="Zoom controls">
+          {/* Compact Zoom controls (click percentage to reset to 100%) */}
+          <div
+            className="inline-flex items-center rounded-xl border border-slate-200 bg-white overflow-hidden"
+            role="group"
+            aria-label="Zoom controls"
+          >
             <button
               type="button"
               onClick={handleZoomOut}
               disabled={zoom <= 50}
               aria-label="Zoom out"
-              className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 cursor-pointer transition-colors"
+              className="inline-flex items-center justify-center w-8 h-8 text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-35 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-600 cursor-pointer transition-colors"
             >
-              <ZoomOut className="w-4 h-4" aria-hidden="true" />
-            </button>
-            <span
-              className="min-w-[46px] text-center text-xs font-semibold tabular-nums text-slate-700"
-              aria-live="polite"
-              data-testid="zoom-percentage"
-            >
-              {zoom}%
-            </span>
-            <button
-              type="button"
-              onClick={handleZoomIn}
-              disabled={zoom >= 150}
-              aria-label="Zoom in"
-              className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 cursor-pointer transition-colors"
-            >
-              <ZoomIn className="w-4 h-4" aria-hidden="true" />
+              <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={handleZoomReset}
               disabled={zoom === 100}
-              aria-label="Reset zoom to 100%"
-              className="inline-flex items-center gap-1 px-2.5 h-9 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 cursor-pointer transition-colors whitespace-nowrap"
+              aria-label={`Current zoom ${zoom}%, click to reset zoom to 100%`}
+              title="Reset zoom to 100%"
+              data-testid="zoom-percentage"
+              className="min-w-[44px] h-8 px-1 text-center text-xs font-semibold tabular-nums text-slate-700 border-x border-slate-100 hover:bg-slate-50 disabled:hover:bg-white cursor-pointer disabled:cursor-default"
             >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Reset</span>
+              {zoom}%
+            </button>
+            <button
+              type="button"
+              onClick={handleZoomIn}
+              disabled={zoom >= 150}
+              aria-label="Zoom in"
+              className="inline-flex items-center justify-center w-8 h-8 text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-35 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-600 cursor-pointer transition-colors"
+            >
+              <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
+
+          {/* Single unified Reset button (only rendered when parent passes onResetTree) */}
+          {onResetTree && (
+            <button
+              type="button"
+              onClick={onResetTree}
+              className="inline-flex items-center gap-1 px-2.5 h-8 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-semibold hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+            >
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Reset</span>
+            </button>
+          )}
+
+          {/* View Options popover: layout direction, journey speed, sound & read aloud */}
+          <div className="relative" ref={optionsMenuRef}>
+            <button
+              type="button"
+              data-testid="canvas-options-btn"
+              aria-expanded={optionsOpen}
+              aria-haspopup="true"
+              onClick={() => setOptionsOpen((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+                optionsOpen || activeOptionsCount > 0
+                  ? 'border-teal-300 bg-teal-50/80 text-teal-900'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Options</span>
+              {activeOptionsCount > 0 && (
+                <span className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-teal-700 text-white text-[10px] font-bold tabular-nums">
+                  {activeOptionsCount}
+                </span>
+              )}
+            </button>
+
+            {optionsOpen && (
+              <div
+                data-testid="canvas-options-popover"
+                role="dialog"
+                aria-label="Tree view options"
+                className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-white border border-slate-200 shadow-xl p-3.5 z-50 space-y-3.5 animate-branch-in"
+              >
+                {/* Orientation */}
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    Tree direction
+                  </p>
+                  <div
+                    className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100"
+                    role="group"
+                    aria-label="Tree orientation"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={orientation === 'horizontal'}
+                      onClick={() => onOrientationChange('horizontal')}
+                      className={`inline-flex items-center justify-center gap-1.5 h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        orientation === 'horizontal'
+                          ? 'bg-white text-teal-900 shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Left to right</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={orientation === 'vertical'}
+                      onClick={() => onOrientationChange('vertical')}
+                      className={`inline-flex items-center justify-center gap-1.5 h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        orientation === 'vertical'
+                          ? 'bg-white text-teal-900 shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <ArrowDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Top to bottom</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Animation speed */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    <Gauge className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Journey speed</span>
+                  </div>
+                  <div
+                    className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-slate-100"
+                    role="group"
+                    aria-label="Animation speed"
+                  >
+                    {ANIMATION_SPEED_OPTIONS.map((spd) => {
+                      const active = animationSpeed === spd;
+                      return (
+                        <button
+                          key={spd}
+                          type="button"
+                          aria-pressed={active}
+                          aria-label={`Animation speed ${spd}x`}
+                          onClick={() => onAnimationSpeedChange(spd)}
+                          className={`h-8 rounded-lg text-[11px] font-semibold tabular-nums transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-white text-teal-900 shadow-2xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {spd}×
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Sound & Read aloud */}
+                {(onToggleSound || (onToggleVoice && speechAvailable)) && (
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Audio helpers
+                    </p>
+                    <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Audio controls">
+                      {onToggleSound && (
+                        <button
+                          type="button"
+                          aria-pressed={soundEnabled}
+                          data-testid="toggle-sound"
+                          onClick={onToggleSound}
+                          className={`inline-flex items-center justify-center gap-1.5 h-9 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                            soundEnabled
+                              ? 'bg-teal-50 border-teal-300 text-teal-900'
+                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          {soundEnabled ? (
+                            <Volume2 className="w-3.5 h-3.5 text-teal-700 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <VolumeX className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                          )}
+                          <span>Sound</span>
+                        </button>
+                      )}
+                      {onToggleVoice && speechAvailable && (
+                        <button
+                          type="button"
+                          aria-pressed={voiceEnabled}
+                          data-testid="toggle-voice"
+                          onClick={onToggleVoice}
+                          className={`inline-flex items-center justify-center gap-1.5 h-9 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                            voiceEnabled
+                              ? 'bg-teal-50 border-teal-300 text-teal-900'
+                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          <AudioLines
+                            className={`w-3.5 h-3.5 shrink-0 ${voiceEnabled ? 'text-teal-700' : 'text-slate-400'}`}
+                            aria-hidden="true"
+                          />
+                          <span>Read aloud</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Full screen / Back to view toggle */}
+          {onToggleFullScreen && (
+            <button
+              type="button"
+              data-testid="toggle-fullscreen-btn"
+              aria-pressed={Boolean(isFullScreen)}
+              aria-label={isFullScreen ? 'Back to normal view' : 'Expand tree to full screen'}
+              onClick={onToggleFullScreen}
+              className={`inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+                isFullScreen
+                  ? 'border-teal-300 bg-teal-50 text-teal-950 hover:bg-teal-100 shadow-2xs'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              {isFullScreen ? (
+                <>
+                  <Minimize2 className="w-3.5 h-3.5 shrink-0 text-teal-700" aria-hidden="true" />
+                  <span>Back to view</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-3.5 h-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+                  <span className="hidden sm:inline">Full screen</span>
+                </>
+              )}
+            </button>
+          )}
         </div>
       </div>
 
       {/* Relative viewport wrapper anchoring the Floating Stage Viewer beside the zoomed-in tree */}
-      <div className="relative">
+      <div className={isFullScreen ? 'relative flex-1 min-h-0 flex flex-col' : 'relative'}>
         {animPhase === 'lines' && activeStagePresentation && (
           <div className="p-3 pb-0 bg-[#FAFDFB] border-b border-slate-100 lg:border-b-0 lg:bg-transparent lg:p-0 lg:absolute lg:top-4 lg:right-4 lg:z-30">
             <FloatingStageViewer
@@ -1541,7 +1796,11 @@ export function TreeCanvas({
           className={`tree-canvas-dots relative overscroll-x-contain p-5 sm:p-7 select-none ${
             animPhase === 'lines' ? 'overflow-hidden' : 'overflow-auto'
           } ${
-            mode === 'build' ? 'min-h-[340px] max-h-[56vh]' : 'min-h-[400px] max-h-[66vh]'
+            isFullScreen
+              ? 'flex-1 min-h-0'
+              : mode === 'build'
+                ? 'min-h-[360px] max-h-[58vh]'
+                : 'min-h-[440px] h-[64vh] max-h-[700px]'
           } ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
         >
         <div

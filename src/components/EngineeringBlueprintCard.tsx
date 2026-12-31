@@ -23,6 +23,8 @@ interface EngineeringBlueprintCardProps {
   speciesA: SpeciesRecord;
   speciesB: SpeciesRecord;
   onOpenSpecies?: (species: SpeciesRecord) => void;
+  hideHeader?: boolean;
+  defaultExpanded?: boolean;
 }
 
 function ReferenceIcon({ id }: { id: EverydayReference['id'] }) {
@@ -36,8 +38,10 @@ export function EngineeringBlueprintCard({
   speciesA,
   speciesB,
   onOpenSpecies,
+  hideHeader = false,
+  defaultExpanded = false,
 }: EngineeringBlueprintCardProps) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
 
   const divergence = useMemo(
     () => estimateDivergenceAge(speciesA, speciesB),
@@ -57,55 +61,59 @@ export function EngineeringBlueprintCard({
     { label: 'Superpower sense', valueA: profileA.superpowerSense, valueB: profileB.superpowerSense },
   ];
 
+  const isVisible = hideHeader || expanded;
+
   return (
     <div
       data-testid="engineering-blueprint-card"
-      className="mt-2.5 pt-2.5 border-t border-teal-200/70 space-y-3"
+      className={hideHeader ? 'space-y-3' : 'mt-2.5 pt-2.5 border-t border-teal-200/70 space-y-3'}
     >
       {/* Deep-time shared ancestor header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="space-y-0.5 min-w-0">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-[13px]">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-teal-900">
-              <Clock className="w-3.5 h-3.5 text-teal-700 shrink-0" aria-hidden="true" />
-              <span>Last shared ancestor:</span>
-            </span>
-            <strong className="font-semibold text-slate-900 tabular-nums">
-              {divergence.ageLabel}
-            </strong>
-            <span aria-hidden="true" className="text-slate-300">
-              ·
-            </span>
-            <span className="font-medium text-teal-800">{divergence.eraName}</span>
+      {!hideHeader && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="space-y-0.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-[13px]">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-teal-900">
+                <Clock className="w-3.5 h-3.5 text-teal-700 shrink-0" aria-hidden="true" />
+                <span>Last shared ancestor:</span>
+              </span>
+              <strong className="font-semibold text-slate-900 tabular-nums">
+                {divergence.ageLabel}
+              </strong>
+              <span aria-hidden="true" className="text-slate-300">
+                ·
+              </span>
+              <span className="font-medium text-teal-800">{divergence.eraName}</span>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">{divergence.storyNote}</p>
           </div>
-          <p className="text-xs text-slate-600 leading-relaxed">{divergence.storyNote}</p>
+
+          <button
+            type="button"
+            data-testid="toggle-engineering-specs"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((prev) => !prev)}
+            className={`inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+              expanded
+                ? 'border-teal-600 bg-teal-700 text-white hover:bg-teal-800'
+                : 'border-teal-300 bg-white text-teal-900 hover:bg-teal-50'
+            }`}
+          >
+            <Wrench
+              className={`w-3.5 h-3.5 ${expanded ? 'text-teal-100' : 'text-teal-700'}`}
+              aria-hidden="true"
+            />
+            <span>{expanded ? 'Hide blueprint & size' : 'Compare blueprint & size'}</span>
+            {expanded ? (
+              <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
+            )}
+          </button>
         </div>
+      )}
 
-        <button
-          type="button"
-          data-testid="toggle-engineering-specs"
-          aria-expanded={expanded}
-          onClick={() => setExpanded((prev) => !prev)}
-          className={`inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
-            expanded
-              ? 'border-teal-600 bg-teal-700 text-white hover:bg-teal-800'
-              : 'border-teal-300 bg-white text-teal-900 hover:bg-teal-50'
-          }`}
-        >
-          <Wrench
-            className={`w-3.5 h-3.5 ${expanded ? 'text-teal-100' : 'text-teal-700'}`}
-            aria-hidden="true"
-          />
-          <span>{expanded ? 'Hide blueprint & size' : 'Compare blueprint & size'}</span>
-          {expanded ? (
-            <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
-          )}
-        </button>
-      </div>
-
-      {expanded && (
+      {isVisible && (
         <div className="rounded-2xl bg-white/95 border border-slate-200/85 p-3.5 sm:p-4 space-y-4">
           {/* Animal column headers */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

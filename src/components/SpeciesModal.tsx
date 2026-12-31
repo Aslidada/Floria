@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom';
 import { X, Compass, MapPin, Sparkles, GitFork, Volume2, Wrench, Clock } from 'lucide-react';
 import type { SpeciesRecord } from '../types/species';
 import { getClassPalette } from '../utils/classColors';
-import { formatLatinName, getSpeciesPathLadder } from '../utils/taxonomy';
+import { formatLatinName } from '../utils/taxonomy';
 import { getSpeciesEngineeringProfile } from '../utils/scienceEngine';
 import { isSpeechSupported, speakText, stopSpeaking } from '../utils/soundAndSpeech';
 import { SpeciesPortrait } from './SpeciesPortrait';
+import { DualLineageStrip } from './DualLineageStrip';
 
 interface SpeciesModalProps {
   species: SpeciesRecord | null;
@@ -45,7 +46,6 @@ export function SpeciesModal({
   if (!species) return null;
 
   const palette = getClassPalette(species.class);
-  const ladder = getSpeciesPathLadder(species);
   const engineering = getSpeciesEngineeringProfile(species);
   const canFinishPath = Boolean(compareFirstAnimal && compareFirstAnimal.id !== species.id);
   const speechAvailable = isSpeechSupported();
@@ -145,39 +145,15 @@ export function SpeciesModal({
         </div>
 
         <div className="px-4 sm:px-5 pb-5 space-y-3.5">
-          {/* Highlighted Path Ladder */}
-          <section aria-label="Taxonomic path">
+          {/* Dual-Row ID Strip: School Classification (7+) + Common Ancestors (9+) */}
+          <section
+            aria-label="Classification and evolutionary ancestors"
+            className="rounded-2xl bg-[#FAFBF9] border border-slate-200/80 p-3.5"
+          >
             <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">
-              Branch on the Tree of Life
+              Place on the Tree of Life
             </h3>
-            <ol className="flex flex-wrap items-center gap-1">
-              {ladder.map((step, index) => {
-                const isClassOrDeeper = index >= 3;
-                return (
-                  <li key={step.rank} className="flex items-center gap-1">
-                    <div
-                      className={`px-2 py-1 rounded-xl border text-xs leading-tight ${
-                        isClassOrDeeper
-                          ? `${palette.bg} ${palette.border} ${palette.text}`
-                          : 'bg-slate-50 border-slate-200 text-slate-800'
-                      }`}
-                    >
-                      <span className="block rank-small-caps text-[10px] opacity-75">
-                        {step.rankLabel}
-                      </span>
-                      <span className={`font-semibold ${step.italic ? 'italic font-display' : ''}`}>
-                        {step.value}
-                      </span>
-                    </div>
-                    {index < ladder.length - 1 && (
-                      <span className="text-slate-400 text-xs select-none" aria-hidden="true">
-                        →
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
+            <DualLineageStrip species={species} variant="modal" />
           </section>
 
           {/* Signature Clues */}

@@ -154,10 +154,28 @@ const CLASS_DEFAULT_VISUAL: Record<string, { form: StageVisualForm; motion: Stag
   clitellata: { form: 'annelid_rings', motion: 'undulate' },
 };
 
+const CLADE_DEFAULT_VISUAL: Record<string, { form: StageVisualForm; motion: StageMotionStyle }> = {
+  bilateria: { form: 'cell_cluster', motion: 'undulate' },
+  deuterostomia: { form: 'echinoderm_star', motion: 'pulse' },
+  vertebrata: { form: 'chordate_spine', motion: 'undulate' },
+  tetrapoda: { form: 'amphibian_webbed', motion: 'ripple' },
+  amniota: { form: 'reptile_scales', motion: 'pulse' },
+  sauropsida: { form: 'reptile_scales', motion: 'undulate' },
+  lepidosauria: { form: 'reptile_scales', motion: 'undulate' },
+  archosauria: { form: 'bird_wings', motion: 'glide' },
+  dinosauria: { form: 'bird_wings', motion: 'flutter' },
+  synapsida: { form: 'mammal_warm', motion: 'pulse' },
+  afrotheria: { form: 'mammal_warm', motion: 'pulse' },
+  whippomorpha: { form: 'mammal_warm', motion: 'glide' },
+  protostomia: { form: 'arthropod_armor', motion: 'scurry' },
+  ecdysozoa: { form: 'arthropod_armor', motion: 'scurry' },
+  lophotrochozoa: { form: 'mollusk_mantle', motion: 'ripple' },
+};
+
 /**
  * Resolves the morphing visual archetype and evolutionary story caption for any tree node,
- * checking exact catalog key -> class visual inheritance -> safe default so newly added
- * species or clades always render a meaningful stage.
+ * checking exact catalog key -> clade default -> class visual inheritance -> safe default
+ * so newly added species or clades always render a meaningful stage.
  */
 export function resolveStageVisual(
   node: TreeNode,
@@ -221,6 +239,10 @@ export function resolveStageVisual(
     };
   }
 
+  // Dedicated visual archetype for evolutionary clades (e.g., Sauropsida, Archosauria, Dinosauria)
+  const cladeFallback =
+    node.rank === 'clade' ? CLADE_DEFAULT_VISUAL[node.label.toLowerCase()] : undefined;
+
   // Inherit animated body form from the node's Class (for Orders & Families without custom entries)
   const classKey = node.className ? `class:${node.className}`.toLowerCase() : '';
   const classCatalogEntry = classKey ? catalog[classKey] : undefined;
@@ -229,21 +251,29 @@ export function resolveStageVisual(
     : undefined;
 
   const inheritedForm: StageVisualForm =
+    cladeFallback?.form ??
     classCatalogEntry?.visualForm ??
     classFallback?.form ??
     (node.rank === 'kingdom' ? 'cell_cluster' : 'chordate_spine');
   const inheritedMotion: StageMotionStyle =
-    classCatalogEntry?.motionStyle ?? classFallback?.motion ?? 'pulse';
+    cladeFallback?.motion ??
+    classCatalogEntry?.motionStyle ??
+    classFallback?.motion ??
+    'pulse';
 
   const count = node.speciesList.length;
   const rankWord = RANK_DISPLAY[node.rank];
+  const exploreLabel = count === 1 ? '1 animal to explore' : `${count} animals to explore`;
 
   const generatedStory =
-    node.rank === 'order'
-      ? `Order ${node.label} gathers ${count === 1 ? 'a specialized branch' : `${count} related species`} sharing distinctive body habits and traits.`
+    node.summary ??
+    (node.rank === 'order'
+      ? `Order ${node.label} gathers ${exploreLabel} sharing distinctive body habits and traits.`
       : node.rank === 'family'
         ? `Family ${node.label} brings close cousins together—animals here share very similar shapes and ways of life.`
-        : `${rankWord} ${node.label} marks a unique branch on the Tree of Life.`;
+        : node.rank === 'genus'
+          ? `Genus ${node.label} is like a shared scientific surname—uniting ${exploreLabel} that are closest kin.`
+          : `${rankWord} ${node.label} marks a unique branch on the Tree of Life.`);
 
   return {
     rank: node.rank,
@@ -252,11 +282,15 @@ export function resolveStageVisual(
     visualForm: inheritedForm,
     motionStyle: inheritedMotion,
     headline:
-      node.rank === 'family'
-        ? `Close cousins in ${node.label}`
-        : node.rank === 'order'
-          ? `Specialists of ${node.label}`
-          : `${rankWord}: ${node.label}`,
+      node.commonName && node.commonName.toLowerCase() !== node.label.toLowerCase()
+        ? node.commonName
+        : node.rank === 'genus'
+          ? `Closest kin in ${node.label}`
+          : node.rank === 'family'
+            ? `Close cousins in ${node.label}`
+            : node.rank === 'order'
+              ? `Specialists of ${node.label}`
+              : `${rankWord}: ${node.label}`,
     story: generatedStory,
     accentColor,
     softBgColor,

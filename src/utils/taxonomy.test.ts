@@ -11,14 +11,22 @@ import {
   evaluateBuildPlacement,
   findNodeById,
   getAnimationTimings,
+  getAutoExpandedIdsOnToggle,
+  getDefaultExploreExpandedIds,
   getDepthStepSummary,
   getFirstSentence,
   getInitialExpandedIds,
   getMaxVisibleDepth,
+  getSpeciesPathLadder,
   normalizeRankValue,
   pickBuildRound,
   pruneTreeToComparison,
 } from './taxonomy';
+import {
+  EVOLUTIONARY_CLADES,
+  formatExploreCount,
+  getTaxonMeta,
+} from '../data/taxonomyRegistry';
 import {
   buildOrthogonalWaypoints,
   computeStageCameraFrame,
@@ -95,7 +103,8 @@ test('public/species.json contains 355 valid unique animals with wide taxonomic 
     assert.ok(classes.has(requiredClass), `dataset should include class ${requiredClass}`);
   }
 
-  const openLicensePattern = /^(Public Domain|CC0 \(Public Domain\)|CC BY(?:-SA)?\s*[0-9.]+)/i;
+  const openLicensePattern =
+    /^(Public Domain|CC0 \(Public Domain\)|CC BY(?:-SA)?\s*[0-9.]+|Original App Illustration)/i;
   for (const s of realSpecies) {
     assert.ok(s.name.length > 0);
     assert.ok(s.genus.length > 0);
@@ -103,9 +112,13 @@ test('public/species.json contains 355 valid unique animals with wide taxonomic 
     assert.ok(s.habitat.length > 0);
     assert.ok(s.clues.length > 10);
     assert.ok(s.cousin.length > 10);
+    const isRemoteHttps = s.imageUrl.startsWith('https://');
+    const isVerifiedLocalAsset =
+      s.imageUrl.startsWith('/assets/species/') &&
+      fs.existsSync(path.resolve(process.cwd(), 'public', s.imageUrl.slice(1)));
     assert.ok(
-      s.imageUrl.startsWith('https://'),
-      `expected https imageUrl for ${s.name}, got "${s.imageUrl}"`,
+      isRemoteHttps || isVerifiedLocalAsset,
+      `expected https imageUrl or existing local /assets/species/ file for ${s.name}, got "${s.imageUrl}"`,
     );
     assert.ok(
       s.photoCredit && s.photoCredit.trim().length > 0,
@@ -141,19 +154,29 @@ test('missing or empty taxonomy ranks are grouped under Unclassified', () => {
   const tree = buildTaxonomyTree(sample);
   const animalia = tree.children[0];
   assert.equal(animalia.label, 'Animalia');
+  assert.equal(animalia.commonName, 'Animal Kingdom');
   const phylumNode = animalia.children[0];
   assert.equal(phylumNode.label, 'Unclassified');
-  assert.equal(phylumNode.children[0].label, 'Unclassified');
-  assert.equal(phylumNode.children[0].children[0].children[0].children[0].label, 'Mystery Critter');
+  // Phylum -> Class -> Order -> Family -> Genus (Mysteria) -> Species (Mystery Critter)
+  const genusNode = phylumNode.children[0].children[0].children[0].children[0];
+  assert.equal(genusNode.rank, 'genus');
+  assert.equal(genusNode.label, 'Mysteria');
+  assert.equal(genusNode.children[0].label, 'Mystery Critter');
 });
 
-test('initial expanded state only opens Life', () => {
+test('initial expanded state only opens Life, and default explore opens Animal Kingdom', () => {
   const expanded = getInitialExpandedIds();
   assert.equal(expanded.size, 1);
   assert.ok(expanded.has(ROOT_ID));
+
+  const tree = buildTaxonomyTree(realSpecies);
+  const defaultExplore = getDefaultExploreExpandedIds(tree);
+  assert.equal(defaultExplore.size, 2);
+  assert.ok(defaultExplore.has(ROOT_ID));
+  assert.ok(defaultExplore.has('kingdom:Animalia'));
 });
 
-test('computePathComparison expands exact two paths and produces accurate split status', () => {
+test('computePathComparison expands exact two paths with Genus level and friendly common names', () => {
   const tree = buildTaxonomyTree(realSpecies);
   const result = computePathComparison(tree, 'red-panda', 'emperor-penguin');
   assert.ok(result);
@@ -163,14 +186,34 @@ test('computePathComparison expands exact two paths and produces accurate split 
   assert.equal(result.splitNameA, 'Mammalia');
   assert.equal(result.splitNameB, 'Aves');
   assert.ok(
-    result.statusMessage.includes('Red Panda and Emperor Penguin share the path from Life down to Phylum Chordata.'),
+    result.statusMessage.includes(
+      'Red Panda and Emperor Penguin share the path from Life down to Phylum Chordata (Spine-Rod Animals).',
+    ),
   );
-  assert.ok(result.statusMessage.includes('Their branches split at the class: Mammalia and Aves.'));
+  assert.ok(
+    result.statusMessage.includes(
+      'Their branches split at the class: Mammalia (Mammals) and Aves (Birds).',
+    ),
+  );
   assert.ok(result.sharedNodeIds.has('root'));
   assert.ok(result.sharedNodeIds.has('kingdom:Animalia'));
   assert.ok(result.sharedNodeIds.has('phylum:Animalia>Chordata'));
   assert.ok(result.branchANodeIds.has('species:red-panda'));
   assert.ok(result.branchBNodeIds.has('species:emperor-penguin'));
+
+  // Same-genus comparison: African Lion and Bengal Tiger share Genus Panthera!
+  const bigCats = computePathComparison(tree, 'african-lion', 'bengal-tiger');
+  assert.ok(bigCats);
+  assert.equal(bigCats.deepestSharedNode.rank, 'genus');
+  assert.equal(bigCats.deepestSharedNode.label, 'Panthera');
+  assert.equal(bigCats.splitRankLabel, 'species');
+
+  // Same-family, different-genus comparison: African Lion and Cheetah split at genus!
+  const felidaeSplit = computePathComparison(tree, 'african-lion', 'cheetah');
+  assert.ok(felidaeSplit);
+  assert.equal(felidaeSplit.deepestSharedNode.rank, 'family');
+  assert.equal(felidaeSplit.deepestSharedNode.label, 'Felidae');
+  assert.equal(felidaeSplit.splitRankLabel, 'genus');
 });
 
 test('pickBuildRound picks 10 unique animals with two Classes contributing 3 animals each', () => {
@@ -241,22 +284,22 @@ test('pruneTreeToComparison keeps only direct paths of both animals and strips u
   const classLabels = chordata.children.map((c) => c.label).sort();
   assert.deepEqual(classLabels, ['Aves', 'Mammalia']);
 
-  // Max visible depth for fully expanded comparison is 6 (Life -> Species)
-  assert.equal(getMaxVisibleDepth(pruned, comparison.expandedNodeIds), 6);
+  // Max visible depth for fully expanded comparison is 7 (Life -> Kingdom -> Phylum -> Class -> Order -> Family -> Genus -> Species)
+  assert.equal(getMaxVisibleDepth(pruned, comparison.expandedNodeIds), 7);
   // Max visible depth when only Life is expanded is 1 (Life -> Animalia)
   assert.equal(getMaxVisibleDepth(tree, getInitialExpandedIds()), 1);
 
   assert.equal(
-    getDepthStepSummary(pruned, comparison.expandedNodeIds, 2, 6),
-    'Step 3 of 7 · Phylum: Chordata',
+    getDepthStepSummary(pruned, comparison.expandedNodeIds, 2, 7),
+    'Step 3 of 8 · Phylum: Chordata',
   );
   assert.equal(
-    getDepthStepSummary(pruned, comparison.expandedNodeIds, 3, 6),
-    'Step 4 of 7 · Class: Aves & Mammalia',
+    getDepthStepSummary(pruned, comparison.expandedNodeIds, 3, 7),
+    'Step 4 of 8 · Class: Aves & Mammalia',
   );
   assert.equal(
-    getDepthStepSummary(pruned, comparison.expandedNodeIds, 6, 6, true),
-    'Step 7 of 7 · 2 Open branches ready',
+    getDepthStepSummary(pruned, comparison.expandedNodeIds, 7, 7, true),
+    'Step 8 of 8 · 2 Open branches ready',
   );
 });
 
@@ -530,6 +573,72 @@ test('pickSpeciesArchetype assigns a class-faithful portrait archetype to all 30
     );
   }
 });
+
+test('taxonomyRegistry covers every Kingdom, Phylum, Class, and Order in species.json with plain-English common names and Milestone 2 clades', () => {
+  assert.equal(formatExploreCount(1), '1 animal to explore');
+  assert.equal(formatExploreCount(355), '355 animals to explore');
+
+  const kingdoms = new Set(realSpecies.map((s) => s.kingdom));
+  const phyla = new Set(realSpecies.map((s) => s.phylum));
+  const classes = new Set(realSpecies.map((s) => s.class));
+  const orders = new Set(realSpecies.map((s) => s.order));
+
+  for (const k of kingdoms) {
+    assert.ok(getTaxonMeta('kingdom', k)?.commonName, `missing commonName for kingdom ${k}`);
+  }
+  for (const p of phyla) {
+    assert.ok(getTaxonMeta('phylum', p)?.commonName, `missing commonName for phylum ${p}`);
+  }
+  for (const c of classes) {
+    assert.ok(getTaxonMeta('class', c)?.commonName, `missing commonName for class ${c}`);
+  }
+  for (const o of orders) {
+    assert.ok(getTaxonMeta('order', o)?.commonName, `missing commonName for order ${o}`);
+  }
+
+  for (const requiredClade of ['sauropsida', 'archosauria', 'dinosauria', 'whippomorpha', 'afrotheria']) {
+    assert.ok(EVOLUTIONARY_CLADES[requiredClade], `missing evolutionary clade ${requiredClade}`);
+  }
+});
+
+test('getAutoExpandedIdsOnToggle auto-opens single-animal Genus nodes when expanding a Family while keeping multi-species Genera collapsed', () => {
+  const tree = buildTaxonomyTree(realSpecies);
+  const felidaeId = 'family:Animalia>Chordata>Mammalia>Carnivora>Felidae';
+  const pantheraId = 'genus:Animalia>Chordata>Mammalia>Carnivora>Felidae>Panthera';
+  const acinonyxId = 'genus:Animalia>Chordata>Mammalia>Carnivora>Felidae>Acinonyx';
+
+  const panthera = findNodeById(tree, pantheraId)!;
+  assert.ok(panthera, 'expected Panthera genus node under Felidae');
+  assert.equal(panthera.commonName, 'Roaring Big Cats');
+  assert.equal(panthera.children.length, 6);
+
+  const afterExpand = getAutoExpandedIdsOnToggle(tree, new Set(), felidaeId);
+  assert.ok(afterExpand.has(felidaeId), 'Felidae should be expanded');
+  assert.ok(afterExpand.has(acinonyxId), 'single-species genus Acinonyx should auto-expand');
+  assert.equal(
+    afterExpand.has(pantheraId),
+    false,
+    'multi-species genus Panthera should remain collapsed until clicked',
+  );
+
+  // Build mode option excludes Genus cleanly
+  const buildTree = buildTaxonomyTree(realSpecies.slice(0, 10), { includeGenus: false });
+  const sampleFamily = findNodeById(
+    buildTree,
+    `family:Animalia>${realSpecies[0].phylum}>${realSpecies[0].class}>${realSpecies[0].order}>${realSpecies[0].family}`,
+  )!;
+  assert.equal(sampleFamily.children[0].rank, 'species');
+
+  // Species path ladder now includes Genus as a distinct italic rung with commonName
+  const lion = realSpecies.find((s) => s.id === 'african-lion')!;
+  const ladder = getSpeciesPathLadder(lion);
+  const genusStep = ladder.find((step) => step.rank === 'genus');
+  assert.ok(genusStep, 'expected genus rung in getSpeciesPathLadder');
+  assert.equal(genusStep.value, 'Panthera');
+  assert.equal(genusStep.italic, true);
+  assert.equal(genusStep.commonName, 'Roaring Big Cats');
+});
+
 
 
 

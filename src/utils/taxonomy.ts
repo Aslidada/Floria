@@ -1,4 +1,5 @@
 import type { SpeciesRecord, TaxonomyRank, TreeNode } from '../types/species';
+import { getTaxonMeta } from '../data/taxonomyRegistry';
 
 export const ROOT_ID = 'root';
 
@@ -9,11 +10,15 @@ export const RANK_DISPLAY: Record<TaxonomyRank, string> = {
   class: 'Class',
   order: 'Order',
   family: 'Family',
-  species: 'Genus & species',
+  genus: 'Genus',
+  clade: 'Common Ancestor',
+  species: 'Species',
 };
 
-const TAXONOMY_LEVELS: Array<{
-  rank: Exclude<TaxonomyRank, 'root' | 'species'>;
+type LinearTaxonRank = 'kingdom' | 'phylum' | 'class' | 'order' | 'family' | 'genus';
+
+const FAMILY_LEVELS: Array<{
+  rank: Exclude<LinearTaxonRank, 'genus'>;
   field: 'kingdom' | 'phylum' | 'class' | 'order' | 'family';
 }> = [
   { rank: 'kingdom', field: 'kingdom' },
@@ -22,6 +27,11 @@ const TAXONOMY_LEVELS: Array<{
   { rank: 'order', field: 'order' },
   { rank: 'family', field: 'family' },
 ];
+
+const FULL_CLASSIFICATION_LEVELS: Array<{
+  rank: LinearTaxonRank;
+  field: LinearTaxonRank;
+}> = [...FAMILY_LEVELS, { rank: 'genus', field: 'genus' }];
 
 export function normalizeRankValue(value: string | null | undefined): string {
   const trimmed = (value ?? '').trim();
@@ -44,25 +54,72 @@ export function getFirstSentence(text: string): string {
 }
 
 export function getFamilyBranchKey(species: SpeciesRecord): string {
-  return TAXONOMY_LEVELS.map((l) => normalizeRankValue(species[l.field])).join('>');
+  return FAMILY_LEVELS.map((l) => normalizeRankValue(species[l.field])).join('>');
 }
 
-export function getSpeciesPathLadder(species: SpeciesRecord): Array<{
+export interface SpeciesLadderStep {
   rank: TaxonomyRank;
   rankLabel: string;
   value: string;
+  commonName?: string;
   italic?: boolean;
-}> {
+}
+
+export function getSpeciesPathLadder(species: SpeciesRecord): SpeciesLadderStep[] {
+  const kingdom = normalizeRankValue(species.kingdom);
+  const phylum = normalizeRankValue(species.phylum);
+  const cls = normalizeRankValue(species.class);
+  const order = normalizeRankValue(species.order);
+  const family = normalizeRankValue(species.family);
+  const genus = normalizeRankValue(species.genus);
+
   return [
-    { rank: 'root', rankLabel: 'Root', value: 'Life' },
-    { rank: 'kingdom', rankLabel: 'Kingdom', value: normalizeRankValue(species.kingdom) },
-    { rank: 'phylum', rankLabel: 'Phylum', value: normalizeRankValue(species.phylum) },
-    { rank: 'class', rankLabel: 'Class', value: normalizeRankValue(species.class) },
-    { rank: 'order', rankLabel: 'Order', value: normalizeRankValue(species.order) },
-    { rank: 'family', rankLabel: 'Family', value: normalizeRankValue(species.family) },
+    {
+      rank: 'root',
+      rankLabel: 'Root',
+      value: 'Life',
+      commonName: getTaxonMeta('root', 'Life')?.commonName,
+    },
+    {
+      rank: 'kingdom',
+      rankLabel: 'Kingdom',
+      value: kingdom,
+      commonName: getTaxonMeta('kingdom', kingdom)?.commonName,
+    },
+    {
+      rank: 'phylum',
+      rankLabel: 'Phylum',
+      value: phylum,
+      commonName: getTaxonMeta('phylum', phylum)?.commonName,
+    },
+    {
+      rank: 'class',
+      rankLabel: 'Class',
+      value: cls,
+      commonName: getTaxonMeta('class', cls)?.commonName,
+    },
+    {
+      rank: 'order',
+      rankLabel: 'Order',
+      value: order,
+      commonName: getTaxonMeta('order', order)?.commonName,
+    },
+    {
+      rank: 'family',
+      rankLabel: 'Family',
+      value: family,
+      commonName: getTaxonMeta('family', family)?.commonName,
+    },
+    {
+      rank: 'genus',
+      rankLabel: 'Genus',
+      value: genus,
+      commonName: getTaxonMeta('genus', genus)?.commonName,
+      italic: true,
+    },
     {
       rank: 'species',
-      rankLabel: 'Genus & species',
+      rankLabel: 'Species',
       value: formatLatinName(species),
       italic: true,
     },
@@ -77,11 +134,27 @@ function sortNodes(nodes: TreeNode[]): TreeNode[] {
   });
 }
 
-export function buildTaxonomyTree(speciesList: SpeciesRecord[]): TreeNode {
+export interface BuildTaxonomyTreeOptions {
+  /** Include the Genus level between Family and Species (default: true; set false for Family-level Build game) */
+  includeGenus?: boolean;
+}
+
+export function buildTaxonomyTree(
+  speciesList: SpeciesRecord[],
+  options: BuildTaxonomyTreeOptions = {},
+): TreeNode {
+  const includeGenus = options.includeGenus ?? true;
+  const levels = includeGenus ? FULL_CLASSIFICATION_LEVELS : FAMILY_LEVELS;
+  const rootMeta = getTaxonMeta('root', 'Life');
+
   const root: TreeNode = {
     id: ROOT_ID,
     rank: 'root',
+    nodeKind: 'rank',
     label: 'Life',
+    commonName: rootMeta?.commonName,
+    summary: rootMeta?.kidSummary,
+    realWorldScale: rootMeta?.realWorldScale,
     className: null,
     pathIds: [ROOT_ID],
     speciesList: [...speciesList],
@@ -96,7 +169,7 @@ export function buildTaxonomyTree(speciesList: SpeciesRecord[]): TreeNode {
     const pathSegments: string[] = [];
     const normalizedClass = normalizeRankValue(animal.class);
 
-    for (const level of TAXONOMY_LEVELS) {
+    for (const level of levels) {
       const value = normalizeRankValue(animal[level.field]);
       pathSegments.push(value);
       const nodeId = `${level.rank}:${pathSegments.join('>')}`;
@@ -104,11 +177,19 @@ export function buildTaxonomyTree(speciesList: SpeciesRecord[]): TreeNode {
       let current = nodeMap.get(nodeId);
       if (!current) {
         const isAtOrBelowClass =
-          level.rank === 'class' || level.rank === 'order' || level.rank === 'family';
+          level.rank === 'class' ||
+          level.rank === 'order' ||
+          level.rank === 'family' ||
+          level.rank === 'genus';
+        const meta = getTaxonMeta(level.rank, value);
         current = {
           id: nodeId,
           rank: level.rank,
+          nodeKind: 'rank',
           label: value,
+          commonName: meta?.commonName,
+          summary: meta?.kidSummary,
+          realWorldScale: meta?.realWorldScale,
           className: isAtOrBelowClass ? normalizedClass : null,
           pathIds: [...parent.pathIds, nodeId],
           speciesList: [],
@@ -126,6 +207,7 @@ export function buildTaxonomyTree(speciesList: SpeciesRecord[]): TreeNode {
     const leafNode: TreeNode = {
       id: leafId,
       rank: 'species',
+      nodeKind: 'rank',
       label: animal.name,
       className: normalizedClass,
       pathIds: [...parent.pathIds, leafId],
@@ -151,6 +233,19 @@ export function buildTaxonomyTree(speciesList: SpeciesRecord[]): TreeNode {
 
 export function getInitialExpandedIds(): Set<string> {
   return new Set([ROOT_ID]);
+}
+
+/**
+ * Kid-friendly default expansion for Classification mode: opens Life and Animal Kingdom
+ * so children immediately see the major animal groups instead of only two starter boxes.
+ */
+export function getDefaultExploreExpandedIds(root: TreeNode): Set<string> {
+  const expanded = new Set<string>([ROOT_ID]);
+  const animalia = root.children.find((c) => c.label.toLowerCase() === 'animalia');
+  if (animalia) {
+    expanded.add(animalia.id);
+  }
+  return expanded;
 }
 
 export function getAllExpandableNodeIds(root: TreeNode): Set<string> {
@@ -180,6 +275,56 @@ export function findSpeciesNode(root: TreeNode, speciesId: string): TreeNode | n
   return findNodeById(root, `species:${speciesId}`);
 }
 
+/**
+ * Toggles expansion for a node. When expanding a Family node, automatically opens
+ * single-animal Genus children so kids see the Genus rank without extra clicks,
+ * while keeping multi-species Genera (like Panthera with 6 big cats) clickable.
+ * Also steps smoothly across single-child ancestor bridges (e.g. Chordata -> Vertebrata,
+ * Synapsida -> Mammalia, Dinosauria -> Aves) so kids see both boxes with zero extra clicks.
+ */
+export function getAutoExpandedIdsOnToggle(
+  root: TreeNode,
+  currentExpanded: Set<string>,
+  nodeId: string,
+): Set<string> {
+  const next = new Set(currentExpanded);
+  if (next.has(nodeId)) {
+    next.delete(nodeId);
+    return next;
+  }
+
+  next.add(nodeId);
+  const target = findNodeById(root, nodeId);
+  if (!target) {
+    return next;
+  }
+
+  if (target.rank === 'family') {
+    for (const child of target.children) {
+      if (child.rank === 'genus' && child.children.length === 1) {
+        next.add(child.id);
+      }
+    }
+    return next;
+  }
+
+  let cursor = target;
+  while (cursor.children.length === 1) {
+    const onlyChild = cursor.children[0];
+    if (
+      (cursor.rank === 'phylum' && onlyChild.rank === 'clade') ||
+      (cursor.rank === 'clade' && onlyChild.rank === 'class')
+    ) {
+      next.add(onlyChild.id);
+      cursor = onlyChild;
+    } else {
+      break;
+    }
+  }
+
+  return next;
+}
+
 export interface PathComparisonResult {
   speciesA: SpeciesRecord;
   speciesB: SpeciesRecord;
@@ -196,8 +341,15 @@ export interface PathComparisonResult {
 }
 
 function getRankLowerName(rank: TaxonomyRank): string {
-  if (rank === 'species') return 'genus and species';
+  if (rank === 'clade') return 'evolutionary branch';
   return rank;
+}
+
+function formatNodePhrase(node: TreeNode): string {
+  if (node.commonName && node.commonName.toLowerCase() !== node.label.toLowerCase()) {
+    return `${node.label} (${node.commonName})`;
+  }
+  return node.label;
 }
 
 export function computePathComparison(
@@ -279,19 +431,37 @@ export function computePathComparison(
 
   const splitRankLabel = splitNodeA ? getRankLowerName(splitNodeA.rank) : 'species';
   const splitNameA =
-    splitNodeA?.rank === 'species' ? formatLatinName(speciesA) : (splitNodeA?.label ?? speciesA.name);
+    splitNodeA?.rank === 'species'
+      ? formatLatinName(speciesA)
+      : splitNodeA
+        ? splitNodeA.label
+        : speciesA.name;
   const splitNameB =
-    splitNodeB?.rank === 'species' ? formatLatinName(speciesB) : (splitNodeB?.label ?? speciesB.name);
+    splitNodeB?.rank === 'species'
+      ? formatLatinName(speciesB)
+      : splitNodeB
+        ? splitNodeB.label
+        : speciesB.name;
+
+  const splitDisplayA =
+    splitNodeA && splitNodeA.rank !== 'species' ? formatNodePhrase(splitNodeA) : splitNameA;
+  const splitDisplayB =
+    splitNodeB && splitNodeB.rank !== 'species' ? formatNodePhrase(splitNodeB) : splitNameB;
 
   const sharedRankText =
     deepestSharedNode.rank === 'root'
       ? 'Life'
-      : `${RANK_DISPLAY[deepestSharedNode.rank]} ${deepestSharedNode.label}`;
+      : `${RANK_DISPLAY[deepestSharedNode.rank]} ${formatNodePhrase(deepestSharedNode)}`;
+
+  const hasMixedSplitRanks = Boolean(splitNodeA && splitNodeB && splitNodeA.rank !== splitNodeB.rank);
+  const splitClause = hasMixedSplitRanks
+    ? `Their branches split into ${splitDisplayA} and ${splitDisplayB}.`
+    : `Their branches split at the ${splitRankLabel}: ${splitDisplayA} and ${splitDisplayB}.`;
 
   const statusMessage =
     deepestSharedNode.rank === 'root'
-      ? `${speciesA.name} and ${speciesB.name} share the path at Life. Their branches split at the ${splitRankLabel}: ${splitNameA} and ${splitNameB}.`
-      : `${speciesA.name} and ${speciesB.name} share the path from Life down to ${sharedRankText}. Their branches split at the ${splitRankLabel}: ${splitNameA} and ${splitNameB}.`;
+      ? `${speciesA.name} and ${speciesB.name} share the path at Life. ${splitClause}`
+      : `${speciesA.name} and ${speciesB.name} share the path from Life down to ${sharedRankText}. ${splitClause}`;
 
   return {
     speciesA,
@@ -553,7 +723,7 @@ export function evaluateBuildPlacement(
   let deepestSharedRank: { label: string; value: string } | null = null;
   let splitRankLower = 'kingdom';
 
-  for (const level of TAXONOMY_LEVELS) {
+  for (const level of FAMILY_LEVELS) {
     const animalVal = normalizeRankValue(animal[level.field]);
     const targetVal = normalizeRankValue(referenceSpecies[level.field]);
     if (animalVal === targetVal) {

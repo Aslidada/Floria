@@ -72,7 +72,7 @@ export function BuildView({
   const [trayOrder, setTrayOrder] = useState<SpeciesRecord[]>([]);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [zoom, setZoom] = useState(100);
-  const [buildAnimTrigger, setBuildAnimTrigger] = useState(0);
+  const [buildAnimTrigger] = useState(0);
 
   // Maps leaf slot nodeId -> placed SpeciesRecord
   const [placedBySlotId, setPlacedBySlotId] = useState<Record<string, SpeciesRecord>>({});
@@ -82,15 +82,37 @@ export function BuildView({
   const [glowNodeIds, setGlowNodeIds] = useState<Set<string>>(new Set());
   const [whyItFits, setWhyItFits] = useState<WhyItFitsState | null>(null);
   const [gentleHint, setGentleHint] = useState<string | null>(null);
+  const [isFullScreen, setIsFullScreen] = useState(false);
 
-  const miniTree = useMemo(() => buildTaxonomyTree(roundSpecies), [roundSpecies]);
+  // Lock background page scroll and allow Escape to return from full screen (only when no modal/popover dialog is open)
+  useEffect(() => {
+    if (!isFullScreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.querySelector('[role="dialog"]')) {
+        setIsFullScreen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isFullScreen]);
+
+  const miniTree = useMemo(
+    () => buildTaxonomyTree(roundSpecies, { includeGenus: false }),
+    [roundSpecies],
+  );
   const allExpandableIds = useMemo(() => getAllExpandableNodeIds(miniTree), [miniTree]);
   const isAllExpanded = allExpandableIds.size > 0 && expandedIds.size >= allExpandableIds.size;
 
   const dealFreshRound = useCallback(() => {
     setIsDealing(true);
     const deal = pickBuildRound(allSpecies);
-    const nextTree = buildTaxonomyTree(deal.roundSpecies);
+    const nextTree = buildTaxonomyTree(deal.roundSpecies, { includeGenus: false });
     setRoundSpecies(deal.roundSpecies);
     setTrayOrder(deal.trayOrder);
     setExpandedIds(getAllExpandableNodeIds(nextTree));
@@ -103,7 +125,6 @@ export function BuildView({
     setGentleHint(null);
     stopSpeaking();
     setZoom(100);
-    setBuildAnimTrigger((c) => c + 1);
     setIsDealing(false);
   }, [allSpecies]);
 
@@ -273,11 +294,23 @@ export function BuildView({
   }
 
   return (
-    <div className="space-y-4 pb-4">
+    <div
+      data-testid="build-workspace"
+      data-fullscreen={isFullScreen ? 'true' : 'false'}
+      className={
+        isFullScreen
+          ? 'fixed inset-0 z-[45] bg-[#FCFBF6] flex flex-col overflow-hidden'
+          : 'space-y-4 pb-4'
+      }
+    >
       {/* Build Controls Bar */}
       <section
         aria-label="Build controls"
-        className="rounded-2xl bg-white border border-slate-200/90 p-4 shadow-xs flex flex-wrap items-center justify-between gap-3"
+        className={
+          isFullScreen
+            ? 'bg-[#FCFBF6] border-b border-slate-200 px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0'
+            : 'rounded-2xl bg-white border border-slate-200/90 p-4 shadow-xs flex flex-wrap items-center justify-between gap-3'
+        }
       >
         <div className="flex flex-wrap items-center gap-3">
           <div
@@ -329,7 +362,9 @@ export function BuildView({
         <section
           role="status"
           aria-live="polite"
-          className="rounded-3xl bg-gradient-to-r from-teal-50 via-emerald-50/80 to-amber-50/80 border border-teal-200 p-5 sm:p-6 shadow-xs animate-slot-pop"
+          className={`rounded-3xl bg-gradient-to-r from-teal-50 via-emerald-50/80 to-amber-50/80 border border-teal-200 p-5 sm:p-6 shadow-xs animate-slot-pop shrink-0 ${
+            isFullScreen ? 'mx-3 mt-2' : ''
+          }`}
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3.5">
@@ -362,7 +397,9 @@ export function BuildView({
         <div
           role="status"
           aria-live="polite"
-          className="rounded-2xl bg-amber-50/95 border border-amber-200 px-4 py-3.5 flex items-center justify-between gap-3 text-amber-950 animate-branch-in"
+          className={`rounded-2xl bg-amber-50/95 border border-amber-200 px-4 py-3 flex items-center justify-between gap-3 text-amber-950 animate-branch-in shrink-0 ${
+            isFullScreen ? 'mx-3 mt-2' : ''
+          }`}
         >
           <div className="flex items-start gap-3 min-w-0">
             <Info className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
@@ -386,7 +423,9 @@ export function BuildView({
           role="status"
           aria-live="polite"
           aria-label="Why it fits here"
-          className="rounded-2xl bg-gradient-to-r from-teal-50/95 to-emerald-50/70 border border-teal-200 px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-branch-in"
+          className={`rounded-2xl bg-gradient-to-r from-teal-50/95 to-emerald-50/70 border border-teal-200 px-4 py-3 sm:px-5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-branch-in shrink-0 ${
+            isFullScreen ? 'mx-3 mt-2' : ''
+          }`}
         >
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-teal-900 font-semibold text-sm">
@@ -432,6 +471,9 @@ export function BuildView({
       <TreeCanvas
         root={miniTree}
         mode="build"
+        embedded={isFullScreen}
+        isFullScreen={isFullScreen}
+        onToggleFullScreen={() => setIsFullScreen((prev) => !prev)}
         stageCatalog={stageCatalog}
         orientation={orientation}
         onOrientationChange={onOrientationChange}
@@ -463,7 +505,11 @@ export function BuildView({
       {remainingTrayCards.length > 0 && (
         <section
           aria-label="Animal cards tray"
-          className="sticky bottom-2 z-20 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/95 shadow-lg px-3 py-2 sm:px-3.5 sm:py-2.5 space-y-2"
+          className={
+            isFullScreen
+              ? 'shrink-0 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 py-2 sm:px-4 sm:py-2.5 space-y-2'
+              : 'sticky bottom-2 z-20 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/95 shadow-lg px-3 py-2 sm:px-3.5 sm:py-2.5 space-y-2'
+          }
         >
           {/* Optional Mystery Clue Peek banner (guaranteed taxonomy-free!) */}
           {peekAnimal && (

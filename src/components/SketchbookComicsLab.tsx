@@ -350,6 +350,12 @@ export function SketchbookComicsLab({
                     />
                   </div>
                 )}
+                <span
+                  data-testid={`comic-signature-${comic.id}`}
+                  className="pointer-events-none select-none absolute bottom-0 right-0 rounded-tl-lg bg-[#FFFDF7]/88 backdrop-blur-[1px] border-t border-l border-[#1E293B]/20 px-2.5 py-0.5 font-display italic text-[11px] sm:text-xs text-[#574E3B] tracking-wide leading-snug"
+                >
+                  — Imagined by DD
+                </span>
               </button>
             ) : hasSketch && comic.originalSketchUrl ? (
               <button
@@ -373,9 +379,15 @@ export function SketchbookComicsLab({
                     className="w-full h-full object-contain rounded-md transition-transform duration-200 group-hover:scale-[1.015]"
                   />
                 </div>
+                <span
+                  data-testid={`comic-signature-${comic.id}`}
+                  className="pointer-events-none select-none absolute bottom-0 right-0 rounded-tl-lg bg-[#FFFDF7]/88 backdrop-blur-[1px] border-t border-l border-[#1E293B]/20 px-2.5 py-0.5 font-display italic text-[11px] sm:text-xs text-[#574E3B] tracking-wide leading-snug"
+                >
+                  — Imagined by DD
+                </span>
               </button>
             ) : (
-              <div className="aspect-[4/3] w-full rounded-2xl bg-[#FEFCE8] border-2 border-[#1E293B] p-6 flex flex-col justify-center items-center text-center space-y-2.5">
+              <div className="relative aspect-[4/3] w-full rounded-2xl bg-[#FEFCE8] border-2 border-[#1E293B] overflow-hidden p-6 flex flex-col justify-center items-center text-center space-y-2.5">
                 <Lightbulb className="w-6 h-6 text-[#9A3412]" aria-hidden="true" />
                 <p className="font-display text-lg font-bold text-[#172B24]">
                   Original Idea: &ldquo;{comic.title}&rdquo;
@@ -383,6 +395,12 @@ export function SketchbookComicsLab({
                 <p className="text-sm text-[#374151] leading-relaxed max-w-md">
                   {comic.originalIdeaSummary}
                 </p>
+                <span
+                  data-testid={`comic-signature-${comic.id}`}
+                  className="pointer-events-none select-none absolute bottom-0 right-0 rounded-tl-lg bg-[#FFFDF7]/88 border-t border-l border-[#1E293B]/20 px-2.5 py-0.5 font-display italic text-[11px] sm:text-xs text-[#574E3B] tracking-wide leading-snug"
+                >
+                  — Imagined by DD
+                </span>
               </div>
             )}
 
@@ -846,21 +864,37 @@ export function SketchbookComicsLab({
 
             <div className="p-4 sm:p-6 bg-[#F8F3E4] overflow-auto flex items-center justify-center">
               {zoomState.view === 'comic' && zoomState.comic.comicImageKey ? (
-                <img
-                  src={COMIC_ART_MAP[zoomState.comic.comicImageKey]}
-                  alt={zoomState.comic.comicImageAlt ?? zoomState.comic.title}
-                  referrerPolicy="no-referrer"
-                  className="max-h-[72vh] w-auto object-contain rounded-xl border-2 border-[#1E293B] bg-white"
-                />
+                <div className="relative inline-flex max-w-full rounded-xl border-2 border-[#1E293B] bg-white overflow-hidden">
+                  <img
+                    src={COMIC_ART_MAP[zoomState.comic.comicImageKey]}
+                    alt={zoomState.comic.comicImageAlt ?? zoomState.comic.title}
+                    referrerPolicy="no-referrer"
+                    className="block max-h-[72vh] w-auto object-contain"
+                  />
+                  <span
+                    data-testid="lightbox-comic-signature"
+                    className="pointer-events-none select-none absolute bottom-0 right-0 rounded-tl-lg bg-[#FFFDF7]/88 backdrop-blur-[1px] border-t border-l border-[#1E293B]/20 px-3 py-1 font-display italic text-xs text-[#574E3B] tracking-wide leading-snug"
+                  >
+                    — Imagined by DD
+                  </span>
+                </div>
               ) : zoomState.comic.originalSketchUrl ? (
-                <img
-                  src={zoomState.comic.originalSketchUrl}
-                  alt={zoomState.comic.originalSketchAlt ?? zoomState.comic.title}
-                  referrerPolicy="no-referrer"
-                  className="max-h-[72vh] w-auto object-contain rounded-xl border-2 border-[#1E293B] bg-white"
-                />
+                <div className="relative inline-flex max-w-full rounded-xl border-2 border-[#1E293B] bg-white overflow-hidden">
+                  <img
+                    src={zoomState.comic.originalSketchUrl}
+                    alt={zoomState.comic.originalSketchAlt ?? zoomState.comic.title}
+                    referrerPolicy="no-referrer"
+                    className="block max-h-[72vh] w-auto object-contain"
+                  />
+                  <span
+                    data-testid="lightbox-comic-signature"
+                    className="pointer-events-none select-none absolute bottom-0 right-0 rounded-tl-lg bg-[#FFFDF7]/88 backdrop-blur-[1px] border-t border-l border-[#1E293B]/20 px-3 py-1 font-display italic text-xs text-[#574E3B] tracking-wide leading-snug"
+                  >
+                    — Imagined by DD
+                  </span>
+                </div>
               ) : (
-                <div className="max-w-lg rounded-2xl bg-[#FEFCE8] border-2 border-[#1E293B] p-8 text-center space-y-3">
+                <div className="relative max-w-lg rounded-2xl bg-[#FEFCE8] border-2 border-[#1E293B] overflow-hidden p-8 text-center space-y-3">
                   <Lightbulb className="w-7 h-7 text-[#9A3412] mx-auto" aria-hidden="true" />
                   <p className="font-display text-xl font-bold text-[#172B24]">
                     {zoomState.comic.title}
@@ -868,6 +902,12 @@ export function SketchbookComicsLab({
                   <p className="text-sm text-[#374151] leading-relaxed">
                     {zoomState.comic.originalIdeaSummary}
                   </p>
+                  <span
+                    data-testid="lightbox-comic-signature"
+                    className="pointer-events-none select-none absolute bottom-0 right-0 rounded-tl-lg bg-[#FFFDF7]/88 border-t border-l border-[#1E293B]/20 px-3 py-1 font-display italic text-xs text-[#574E3B] tracking-wide leading-snug"
+                  >
+                    — Imagined by DD
+                  </span>
                 </div>
               )}
             </div>

@@ -7,10 +7,18 @@ import {
   computePathComparison,
   findNodeById,
   getAllExpandableNodeIds,
+  getAutoExpandedIdsOnToggle,
+  getDefaultExploreExpandedIds,
   getInitialExpandedIds,
   ROOT_ID,
 } from './utils/taxonomy';
 import type { AnimationSpeed, PathComparisonResult } from './utils/taxonomy';
+import {
+  buildEvolutionaryTree,
+  getInitialEvolutionExpandedIds,
+  mapExpandedIdsAcrossMode,
+  type TreeLearningMode,
+} from './utils/evolutionTree';
 import {
   buildStageCatalogMap,
   DEFAULT_STAGE_CATALOG_MAP,
@@ -57,6 +65,10 @@ interface TreeWorkspaceProps {
   voiceEnabled: boolean;
   onToggleVoice: () => void;
   exploreTreeRoot: ReturnType<typeof buildTaxonomyTree>;
+  learningMode: TreeLearningMode;
+  onLearningModeChange: (mode: TreeLearningMode) => void;
+  activeCladeNode: ReturnType<typeof findNodeById>;
+  onDismissCladeNote: () => void;
   exploreExpandedIds: Set<string>;
   onToggleExploreNode: (nodeId: string) => void;
   onExpandAllExplore: () => void;
@@ -73,8 +85,9 @@ interface TreeWorkspaceProps {
   showFullComparisonTree: boolean;
   onToggleFullComparisonTree: () => void;
   onHighlightPath: () => void;
-  onQuickComparePair: (firstId: string, secondId: string) => void;
-  onFocusSingleSpecies: (speciesId: string) => void;
+  onQuickComparePair: (firstId: string, secondId: string, modeOverride?: TreeLearningMode) => void;
+  onShowEvolutionaryRelationship: (firstId: string, secondId: string) => void;
+  onFocusSingleSpecies: (speciesId: string, modeOverride?: TreeLearningMode) => void;
   onClearComparison: () => void;
   activeTraitLens: TraitLensId;
   traitHighlight: ReturnType<typeof computeTraitHighlight>;
@@ -90,34 +103,53 @@ interface TreeWorkspaceProps {
 function TreeWorkspacePage(props: TreeWorkspaceProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const modeParam = searchParams.get('mode');
+  const viewParam = searchParams.get('view');
   const compareParam = searchParams.get('compare');
   const focusParam = searchParams.get('focus');
 
   const activeMode: TreeModeTab = modeParam === 'build' ? 'build' : 'explore';
 
-  // React to deep links like /tree?compare=hippopotamus,orca or /tree?focus=red-panda
+  // React to deep links like /tree?view=evolution&compare=emperor-penguin,saltwater-crocodile or /tree?view=evolution&focus=emperor-penguin
   useEffect(() => {
     if (props.loadState !== 'ready' || props.speciesList.length === 0) return;
+
+    const requestedLearningMode: TreeLearningMode | undefined =
+      viewParam === 'evolution'
+        ? 'evolution'
+        : viewParam === 'classification'
+          ? 'classification'
+          : undefined;
 
     if (compareParam) {
       const [idA, idB] = compareParam.split(',').map((s) => s.trim());
       if (idA && idB) {
-        props.onQuickComparePair(idA, idB);
+        props.onQuickComparePair(idA, idB, requestedLearningMode);
         const next = new URLSearchParams(searchParams);
         next.delete('compare');
+        if (requestedLearningMode === 'evolution') {
+          next.set('view', 'evolution');
+        }
         setSearchParams(next, { replace: true });
       }
       return;
     }
 
     if (focusParam) {
-      props.onFocusSingleSpecies(focusParam.trim());
+      props.onFocusSingleSpecies(focusParam.trim(), requestedLearningMode);
       const next = new URLSearchParams(searchParams);
       next.delete('focus');
+      if (requestedLearningMode === 'evolution') {
+        next.set('view', 'evolution');
+      }
       setSearchParams(next, { replace: true });
+      return;
+    }
+
+    if (requestedLearningMode && requestedLearningMode !== props.learningMode) {
+      props.onLearningModeChange(requestedLearningMode);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.loadState, props.speciesList.length, compareParam, focusParam]);
+  }, [props.loadState, props.speciesList.length, compareParam, focusParam, viewParam]);
 
   const handleSwitchMode = (nextMode: TreeModeTab) => {
     stopSpeaking();
@@ -130,35 +162,50 @@ function TreeWorkspacePage(props: TreeWorkspaceProps) {
     setSearchParams(next, { replace: true });
   };
 
+  const handleSelectLearningMode = (nextLearningMode: TreeLearningMode) => {
+    props.onLearningModeChange(nextLearningMode);
+    const next = new URLSearchParams(searchParams);
+    if (nextLearningMode === 'evolution') {
+      next.set('view', 'evolution');
+    } else {
+      next.delete('view');
+    }
+    setSearchParams(next, { replace: true });
+  };
+
+  const handleShowRelated = (firstId: string, secondId: string) => {
+    props.onShowEvolutionaryRelationship(firstId, secondId);
+    const next = new URLSearchParams(searchParams);
+    next.set('view', 'evolution');
+    setSearchParams(next, { replace: true });
+  };
+
   return (
-    <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-5">
-      {/* Workspace Header & Mode Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold text-[#15803D]">Interactive workspace</p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#172B24] mt-0.5">
-            {activeMode === 'build' ? 'Build the Branch Game' : 'Interactive Tree of Life'}
+    <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-3.5 sm:py-4 space-y-3">
+      {/* Slim single-row Workspace Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0">
+          <h1 className="font-display text-xl sm:text-2xl font-bold text-[#172B24]">
+            {activeMode === 'build' ? 'Build the Branch Game' : 'Tree of Life'}
           </h1>
-          <p className="text-sm text-[#4B6359] mt-1">
+          <p className="text-xs sm:text-sm text-[#4B6359]">
             {props.loadState === 'ready' ? (
               <>
-                Grown from all{' '}
                 <strong className="font-semibold text-[#15803D] tabular-nums">
                   {props.speciesList.length}
                 </strong>{' '}
-                animals in our guide — explore branches, compare cousins, or play the placement
-                game.
+                animals to explore
               </>
             ) : (
-              'Growing the tree of life from our animal collection…'
+              'Loading animals…'
             )}
           </p>
         </div>
 
         <div
           role="tablist"
-          aria-label="Tree modes"
-          className="inline-flex items-center p-1 rounded-2xl bg-[#F3EFE0] border border-[#E5DEC9] self-start sm:self-auto gap-1 shrink-0"
+          aria-label="Workspace activity"
+          className="inline-flex items-center gap-1 rounded-xl border border-[#E5DEC9] bg-white/80 p-0.5 shrink-0"
         >
           <button
             type="button"
@@ -167,14 +214,14 @@ function TreeWorkspacePage(props: TreeWorkspaceProps) {
             aria-selected={activeMode === 'explore'}
             aria-controls="panel-explore"
             onClick={() => handleSwitchMode('explore')}
-            className={`inline-flex items-center gap-2 px-4 h-10 rounded-xl text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] ${
+            className={`inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] ${
               activeMode === 'explore'
-                ? 'bg-white text-[#14532D] shadow-xs'
-                : 'text-[#4B6359] hover:text-[#172B24]'
+                ? 'bg-[#ECFDF3] text-[#14532D]'
+                : 'text-[#4B6359] hover:text-[#172B24] hover:bg-[#FAF6EA]'
             }`}
           >
-            <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Explore the tree</span>
+            <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Explore Tree</span>
           </button>
 
           <button
@@ -184,14 +231,14 @@ function TreeWorkspacePage(props: TreeWorkspaceProps) {
             aria-selected={activeMode === 'build'}
             aria-controls="panel-build"
             onClick={() => handleSwitchMode('build')}
-            className={`inline-flex items-center gap-2 px-4 h-10 rounded-xl text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] ${
+            className={`inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] ${
               activeMode === 'build'
-                ? 'bg-white text-[#14532D] shadow-xs'
-                : 'text-[#4B6359] hover:text-[#172B24]'
+                ? 'bg-[#ECFDF3] text-[#14532D]'
+                : 'text-[#4B6359] hover:text-[#172B24] hover:bg-[#FAF6EA]'
             }`}
           >
-            <Puzzle className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Build the branch</span>
+            <Puzzle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Build Game</span>
           </button>
         </div>
       </div>
@@ -239,6 +286,10 @@ function TreeWorkspacePage(props: TreeWorkspaceProps) {
               <ExploreView
                 speciesList={props.speciesList}
                 treeRoot={props.exploreTreeRoot}
+                learningMode={props.learningMode}
+                onLearningModeChange={handleSelectLearningMode}
+                activeCladeNode={props.activeCladeNode}
+                onDismissCladeNote={props.onDismissCladeNote}
                 stageCatalog={props.stageCatalog}
                 orientation={props.orientation}
                 onOrientationChange={props.onOrientationChange}
@@ -261,6 +312,7 @@ function TreeWorkspacePage(props: TreeWorkspaceProps) {
                 onToggleFullComparisonTree={props.onToggleFullComparisonTree}
                 onHighlightPath={props.onHighlightPath}
                 onQuickComparePair={props.onQuickComparePair}
+                onShowEvolutionaryRelationship={handleShowRelated}
                 onClearComparison={props.onClearComparison}
                 activeTraitLens={props.activeTraitLens}
                 traitHighlight={props.traitHighlight}
@@ -314,11 +366,13 @@ export default function App() {
   const [voiceEnabled, setVoiceEnabled] = useState(false);
 
   // Explore mode state
+  const [learningMode, setLearningMode] = useState<TreeLearningMode>('classification');
+  const [activeCladeNodeId, setActiveCladeNodeId] = useState<string | null>(null);
   const [exploreExpandedIds, setExploreExpandedIds] = useState<Set<string>>(() =>
     getInitialExpandedIds(),
   );
   const [exploreZoom, setExploreZoom] = useState(100);
-  const [exploreAnimTrigger, setExploreAnimTrigger] = useState(0);
+  const [exploreAnimTrigger] = useState(0);
   const [firstAnimalId, setFirstAnimalId] = useState('');
   const [secondAnimalId, setSecondAnimalId] = useState('');
   const [comparison, setComparison] = useState<PathComparisonResult | null>(null);
@@ -371,7 +425,30 @@ export default function App() {
     loadSpecies();
   }, [loadSpecies]);
 
-  const exploreTreeRoot = useMemo(() => buildTaxonomyTree(speciesList), [speciesList]);
+  const classificationTreeRoot = useMemo(() => buildTaxonomyTree(speciesList), [speciesList]);
+  const evolutionaryTreeRoot = useMemo(() => buildEvolutionaryTree(speciesList), [speciesList]);
+
+  // Once species load, expand Animal Kingdom one level deeper so the tree feels alive right away
+  useEffect(() => {
+    if (speciesList.length === 0) return;
+    setExploreExpandedIds((prev) => {
+      if (prev.size === 1 && prev.has(ROOT_ID)) {
+        return learningMode === 'evolution'
+          ? getInitialEvolutionExpandedIds(evolutionaryTreeRoot)
+          : getDefaultExploreExpandedIds(classificationTreeRoot);
+      }
+      return prev;
+    });
+  }, [speciesList.length, classificationTreeRoot, evolutionaryTreeRoot, learningMode]);
+
+  const exploreTreeRoot =
+    learningMode === 'evolution' ? evolutionaryTreeRoot : classificationTreeRoot;
+
+  const activeCladeNode = useMemo(() => {
+    if (learningMode !== 'evolution' || !activeCladeNodeId) return null;
+    const found = findNodeById(evolutionaryTreeRoot, activeCladeNodeId);
+    return found && found.rank === 'clade' ? found : null;
+  }, [learningMode, activeCladeNodeId, evolutionaryTreeRoot]);
 
   const traitHighlight = useMemo(
     () => computeTraitHighlight(exploreTreeRoot, activeTraitLens),
@@ -399,16 +476,74 @@ export default function App() {
     });
   }, []);
 
-  const handleToggleExploreNode = (nodeId: string) => {
-    setExploreExpandedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(nodeId)) {
-        next.delete(nodeId);
-      } else {
-        next.add(nodeId);
+  const getDefaultExpandedForMode = useCallback(
+    (mode: TreeLearningMode) =>
+      mode === 'evolution'
+        ? getInitialEvolutionExpandedIds(evolutionaryTreeRoot)
+        : getDefaultExploreExpandedIds(classificationTreeRoot),
+    [evolutionaryTreeRoot, classificationTreeRoot],
+  );
+
+  const handleLearningModeChange = useCallback(
+    (nextMode: TreeLearningMode) => {
+      stopSpeaking();
+      const prevRoot = learningMode === 'evolution' ? evolutionaryTreeRoot : classificationTreeRoot;
+      const nextRoot = nextMode === 'evolution' ? evolutionaryTreeRoot : classificationTreeRoot;
+      setLearningMode(nextMode);
+      setActiveCladeNodeId(null);
+
+      if (comparison && firstAnimalId && secondAnimalId) {
+        const nextComp = computePathComparison(nextRoot, firstAnimalId, secondAnimalId);
+        if (nextComp) {
+          setComparison(nextComp);
+          setShowFullComparisonTree(false);
+          setExploreExpandedIds(new Set(nextComp.expandedNodeIds));
+          return;
+        }
       }
-      return next;
-    });
+
+      if (timeMachineMya > 0) {
+        const nextTm = computeTimeMachineHighlight(nextRoot, timeMachineMya);
+        if (nextTm && nextTm.expandedNodeIds.size > 0) {
+          setExploreExpandedIds(new Set(nextTm.expandedNodeIds));
+          return;
+        }
+      }
+
+      if (activeTraitLens !== 'all') {
+        const nextTrait = computeTraitHighlight(nextRoot, activeTraitLens);
+        if (nextTrait && nextTrait.expandedNodeIds.size > 0) {
+          setExploreExpandedIds(new Set(nextTrait.expandedNodeIds));
+          return;
+        }
+      }
+
+      // Subway Map behavior: preserve the user's open branches in place while unfolding/tucking ancestor stops
+      setExploreExpandedIds((prev) =>
+        mapExpandedIdsAcrossMode(prevRoot, nextRoot, prev, getDefaultExpandedForMode(nextMode)),
+      );
+    },
+    [
+      learningMode,
+      evolutionaryTreeRoot,
+      classificationTreeRoot,
+      comparison,
+      firstAnimalId,
+      secondAnimalId,
+      timeMachineMya,
+      activeTraitLens,
+      getDefaultExpandedForMode,
+    ],
+  );
+
+  const handleToggleExploreNode = (nodeId: string) => {
+    setExploreExpandedIds((prev) => getAutoExpandedIdsOnToggle(exploreTreeRoot, prev, nodeId));
+    if (learningMode === 'evolution') {
+      const clicked = findNodeById(evolutionaryTreeRoot, nodeId);
+      if (clicked && clicked.rank === 'clade') {
+        setActiveCladeNodeId(clicked.id);
+      }
+    }
   };
 
   const handleExpandAllExplore = () => {
@@ -417,11 +552,13 @@ export default function App() {
 
   const handleCollapseAllExplore = () => {
     setExploreExpandedIds(new Set([ROOT_ID]));
+    setActiveCladeNodeId(null);
   };
 
   const handleResetExplore = () => {
     stopSpeaking();
-    setExploreExpandedIds(getInitialExpandedIds());
+    setExploreExpandedIds(getDefaultExpandedForMode(learningMode));
+    setActiveCladeNodeId(null);
     setExploreZoom(100);
     setFirstAnimalId('');
     setSecondAnimalId('');
@@ -436,12 +573,13 @@ export default function App() {
     (lensId: TraitLensId) => {
       setActiveTraitLens(lensId);
       setTimeMachineMya(0);
+      setActiveCladeNodeId(null);
       setFirstAnimalId('');
       setSecondAnimalId('');
       setComparison(null);
       setShowFullComparisonTree(false);
       if (lensId === 'all') {
-        setExploreExpandedIds(getInitialExpandedIds());
+        setExploreExpandedIds(getDefaultExpandedForMode(learningMode));
         return;
       }
       const highlight = computeTraitHighlight(exploreTreeRoot, lensId);
@@ -449,12 +587,13 @@ export default function App() {
         setExploreExpandedIds(new Set(highlight.expandedNodeIds));
       }
     },
-    [exploreTreeRoot],
+    [exploreTreeRoot, learningMode, getDefaultExpandedForMode],
   );
 
   const handleSelectTimeMachineMya = useCallback(
     (mya: number) => {
       setTimeMachineMya(mya);
+      setActiveCladeNodeId(null);
       if (mya > 0) {
         setTimeMachineOpen(true);
         setActiveTraitLens('all');
@@ -467,10 +606,10 @@ export default function App() {
           setExploreExpandedIds(new Set(highlight.expandedNodeIds));
         }
       } else {
-        setExploreExpandedIds(getInitialExpandedIds());
+        setExploreExpandedIds(getDefaultExpandedForMode(learningMode));
       }
     },
-    [exploreTreeRoot],
+    [exploreTreeRoot, learningMode, getDefaultExpandedForMode],
   );
 
   const handleToggleTimeMachine = useCallback(() => {
@@ -478,24 +617,29 @@ export default function App() {
       const next = !prev;
       if (!next && timeMachineMya > 0) {
         setTimeMachineMya(0);
-        setExploreExpandedIds(getInitialExpandedIds());
+        setExploreExpandedIds(getDefaultExpandedForMode(learningMode));
       }
       return next;
     });
-  }, [timeMachineMya]);
+  }, [timeMachineMya, learningMode, getDefaultExpandedForMode]);
 
   const runHighlightPath = useCallback(
-    (idA: string, idB: string) => {
-      const result = computePathComparison(exploreTreeRoot, idA, idB);
+    (idA: string, idB: string, modeOverride?: TreeLearningMode) => {
+      const targetMode = modeOverride ?? learningMode;
+      const targetRoot = targetMode === 'evolution' ? evolutionaryTreeRoot : classificationTreeRoot;
+      const result = computePathComparison(targetRoot, idA, idB);
       if (!result) return;
+      if (modeOverride && modeOverride !== learningMode) {
+        setLearningMode(modeOverride);
+      }
+      setActiveCladeNodeId(null);
       setActiveTraitLens('all');
       setTimeMachineMya(0);
       setComparison(result);
       setShowFullComparisonTree(false);
       setExploreExpandedIds(new Set(result.expandedNodeIds));
-      setExploreAnimTrigger((c) => c + 1);
     },
-    [exploreTreeRoot],
+    [learningMode, evolutionaryTreeRoot, classificationTreeRoot],
   );
 
   const handleHighlightPath = () => {
@@ -503,19 +647,60 @@ export default function App() {
     runHighlightPath(firstAnimalId, secondAnimalId);
   };
 
+  const handleFirstAnimalSelect = useCallback(
+    (nextFirstId: string) => {
+      setFirstAnimalId(nextFirstId);
+      if (nextFirstId && secondAnimalId) {
+        runHighlightPath(nextFirstId, secondAnimalId);
+      } else if (!nextFirstId && comparison) {
+        setComparison(null);
+        setShowFullComparisonTree(false);
+      }
+    },
+    [secondAnimalId, comparison, runHighlightPath],
+  );
+
+  const handleSecondAnimalSelect = useCallback(
+    (nextSecondId: string) => {
+      setSecondAnimalId(nextSecondId);
+      if (firstAnimalId && nextSecondId) {
+        runHighlightPath(firstAnimalId, nextSecondId);
+      } else if (!nextSecondId && comparison) {
+        setComparison(null);
+        setShowFullComparisonTree(false);
+      }
+    },
+    [firstAnimalId, comparison, runHighlightPath],
+  );
+
   const handleQuickComparePair = useCallback(
+    (firstId: string, secondId: string, modeOverride?: TreeLearningMode) => {
+      setFirstAnimalId(firstId);
+      setSecondAnimalId(secondId);
+      runHighlightPath(firstId, secondId, modeOverride);
+    },
+    [runHighlightPath],
+  );
+
+  const handleShowEvolutionaryRelationship = useCallback(
     (firstId: string, secondId: string) => {
       setFirstAnimalId(firstId);
       setSecondAnimalId(secondId);
-      runHighlightPath(firstId, secondId);
+      runHighlightPath(firstId, secondId, 'evolution');
     },
     [runHighlightPath],
   );
 
   const handleFocusSingleSpecies = useCallback(
-    (speciesId: string) => {
-      const leafNode = findNodeById(exploreTreeRoot, `species:${speciesId}`);
+    (speciesId: string, modeOverride?: TreeLearningMode) => {
+      const targetMode = modeOverride ?? learningMode;
+      const targetRoot = targetMode === 'evolution' ? evolutionaryTreeRoot : classificationTreeRoot;
+      const leafNode = findNodeById(targetRoot, `species:${speciesId}`);
       if (!leafNode) return;
+      if (modeOverride && modeOverride !== learningMode) {
+        setLearningMode(modeOverride);
+      }
+      setActiveCladeNodeId(null);
       setActiveTraitLens('all');
       setTimeMachineMya(0);
       setComparison(null);
@@ -523,9 +708,8 @@ export default function App() {
       setFirstAnimalId(speciesId);
       setSecondAnimalId('');
       setExploreExpandedIds(new Set(leafNode.pathIds));
-      setExploreAnimTrigger((c) => c + 1);
     },
-    [exploreTreeRoot],
+    [learningMode, evolutionaryTreeRoot, classificationTreeRoot],
   );
 
   const handleCompareFromLab = useCallback(
@@ -619,6 +803,10 @@ export default function App() {
               voiceEnabled={voiceEnabled}
               onToggleVoice={handleToggleVoice}
               exploreTreeRoot={exploreTreeRoot}
+              learningMode={learningMode}
+              onLearningModeChange={handleLearningModeChange}
+              activeCladeNode={activeCladeNode}
+              onDismissCladeNote={() => setActiveCladeNodeId(null)}
               exploreExpandedIds={exploreExpandedIds}
               onToggleExploreNode={handleToggleExploreNode}
               onExpandAllExplore={handleExpandAllExplore}
@@ -629,13 +817,14 @@ export default function App() {
               exploreAnimTrigger={exploreAnimTrigger}
               firstAnimalId={firstAnimalId}
               secondAnimalId={secondAnimalId}
-              onFirstAnimalChange={setFirstAnimalId}
-              onSecondAnimalChange={setSecondAnimalId}
+              onFirstAnimalChange={handleFirstAnimalSelect}
+              onSecondAnimalChange={handleSecondAnimalSelect}
               comparison={comparison}
               showFullComparisonTree={showFullComparisonTree}
               onToggleFullComparisonTree={() => setShowFullComparisonTree((p) => !p)}
               onHighlightPath={handleHighlightPath}
               onQuickComparePair={handleQuickComparePair}
+              onShowEvolutionaryRelationship={handleShowEvolutionaryRelationship}
               onFocusSingleSpecies={handleFocusSingleSpecies}
               onClearComparison={handleClearComparison}
               activeTraitLens={activeTraitLens}

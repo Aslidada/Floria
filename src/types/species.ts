@@ -10,10 +10,21 @@ export interface SpeciesRecord {
   family: string;
   habitat: string;
   clues: string;
+  /** Optional deeper explanation for older kids / Scientist mode (Milestone 3 ready) */
+  deepClues?: string;
   cousin: string;
   imageUrl: string;
   photoCredit?: string;
   photoLicense?: string;
+  /** Source page URL for full open-license attribution compliance */
+  photoSourceUrl?: string;
+  /** Optional open-licensed animal sound clip & credit (Milestone 3 ready) */
+  audioUrl?: string;
+  audioCredit?: string;
+  /** Optional explicit evolutionary clade overrides (Milestone 2 ready) */
+  cladeTags?: string[];
+  /** Optional themed pack identifier for scalable catalog expansion (Milestone 4 ready) */
+  packId?: string;
 }
 
 export type TaxonomyRank =
@@ -23,12 +34,25 @@ export type TaxonomyRank =
   | 'class'
   | 'order'
   | 'family'
+  | 'genus'
+  | 'clade'
   | 'species';
+
+export type TreeNodeKind = 'rank' | 'clade';
 
 export interface TreeNode {
   id: string;
   rank: TaxonomyRank;
+  /** Distinguishes traditional Linnaean rank nodes from evolutionary clades */
+  nodeKind?: TreeNodeKind;
+  /** Primary scientific label (or common animal name on species leaves) */
   label: string;
+  /** Kid-friendly common name displayed alongside the scientific name */
+  commonName?: string;
+  /** Short kid-friendly description of this group */
+  summary?: string;
+  /** Real-world biodiversity note so app counts are never mistaken for all life on Earth */
+  realWorldScale?: string;
   /** The normalized Class name if this node is at Class level or deeper (for consistent branch colors) */
   className: string | null;
   /** Full path of node IDs from root to this node (inclusive) */
