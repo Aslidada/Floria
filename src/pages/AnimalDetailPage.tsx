@@ -13,6 +13,7 @@ import {
   Clock,
   AlertCircle,
   RefreshCw,
+  Heart,
 } from 'lucide-react';
 import type { SpeciesRecord } from '../types/species';
 import {
@@ -34,6 +35,8 @@ interface AnimalDetailPageProps {
   errorMessage: string;
   onRetry: () => void;
   onStampSpecies?: (speciesId: string) => void;
+  favoriteIds?: string[];
+  onToggleFavorite?: (speciesId: string) => void;
 }
 
 export function AnimalDetailPage({
@@ -42,6 +45,8 @@ export function AnimalDetailPage({
   errorMessage,
   onRetry,
   onStampSpecies,
+  favoriteIds = [],
+  onToggleFavorite,
 }: AnimalDetailPageProps) {
   const { slug } = useParams<{ slug: string }>();
 
@@ -143,6 +148,7 @@ export function AnimalDetailPage({
   const palette = getClassPalette(species.class);
   const engineering = getSpeciesEngineeringProfile(species);
   const speechAvailable = isSpeechSupported();
+  const isFavorite = favoriteIds.includes(species.id);
 
   const handleReadAloud = () => {
     speakText(
@@ -172,6 +178,7 @@ export function AnimalDetailPage({
               <SpeciesPortrait
                 species={species}
                 size="lg"
+                priority
                 className="!h-72 sm:!h-[400px] !w-full !rounded-none"
               />
             </div>
@@ -256,6 +263,26 @@ export function AnimalDetailPage({
                 <GitBranch className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
                 <span>Show common ancestors</span>
               </Link>
+
+              {onToggleFavorite && (
+                <button
+                  type="button"
+                  onClick={() => onToggleFavorite(species.id)}
+                  aria-pressed={isFavorite}
+                  data-testid="detail-favorite-btn"
+                  className={`inline-flex items-center justify-center gap-2 px-4 h-12 rounded-2xl border font-semibold text-sm transition-colors whitespace-nowrap cursor-pointer ${
+                    isFavorite
+                      ? 'bg-rose-50 border-rose-300 text-rose-800 hover:bg-rose-100'
+                      : 'bg-white border-[#DFD7BF] text-[#172B24] hover:bg-[#FAF5E4]'
+                  }`}
+                >
+                  <Heart
+                    className={`w-4 h-4 ${isFavorite ? 'fill-current text-rose-600' : 'text-rose-600'}`}
+                    aria-hidden="true"
+                  />
+                  <span>{isFavorite ? 'Favorited' : 'Save favorite'}</span>
+                </button>
+              )}
 
               {speechAvailable && (
                 <button

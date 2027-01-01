@@ -258,16 +258,17 @@ export const MASTERY_CONCEPTS: MasteryConcept[] = [
     summary:
       'Files over a thousand lines mix layout geometry, state orchestration, and rendering markup in one place. Both human reviewers and coding agents burn extra context and risk subtle regressions whenever modifying monoliths.',
     inApp:
-      'After extracting TreeWorkspacePage and splitting SpeciesSvgFallback out of SpeciesPortrait (down from 1,123 to ~65 lines), TreeCanvas (1,961 lines) remains the primary UI monolith intentionally deferred until Milestone 4.',
+      'TreeCanvas was decomposed from a 2,060-line monolith into a ~335-line orchestrator backed by focused modules for node cards, toolbar/options, pan/pinch gestures, 60fps growth animation, SVG overlays, and pure WAI-ARIA arrow-key navigation.',
     tradeoff:
-      'Keeping tightly coupled canvas geometry and React rendering together in TreeCanvas sped up early prototyping and avoids risky churn before virtualization or keyboard traversal is needed.',
+      'Splitting a canvas into six cohesive modules adds small prop and hook boundaries to trace, but isolates gesture bugs, animation timing, and keyboard focus into independent, unit-testable files.',
     nextLevelGap:
-      'Split TreeCanvas into pure layout geometry, pan/zoom gestures, and node card components once Milestone 4 introduces canvas virtualization or keyboard navigation.',
+      'Add canvas viewport virtualization (windowing off-screen branches) if the catalog grows past 600+ species and expanded DOM node counts exceed ~1,500.',
     inspectFiles: [
       'src/components/TreeCanvas.tsx',
-      'src/pages/TreeWorkspacePage.tsx',
-      'src/components/SpeciesPortrait.tsx',
-      'src/components/SpeciesSvgFallback.tsx',
+      'src/components/tree/TreeNodeCards.tsx',
+      'src/components/tree/useTreeViewportGestures.ts',
+      'src/components/tree/useTreeGrowthAnimation.ts',
+      'src/utils/treeKeyboardNav.ts',
     ],
   },
 

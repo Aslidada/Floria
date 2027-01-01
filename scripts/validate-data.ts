@@ -15,17 +15,10 @@ import {
 } from '../src/utils/evolutionTree';
 import { getTaxonMeta } from '../src/data/taxonomyRegistry';
 import { ANIMAL_AUDIO_BY_ID } from '../src/data/animalAudio';
-
-const OPEN_LICENSE_PATTERN =
-  /^(CC0|Public Domain|CC BY(?:[- ]SA)?(?:\s+\d\.\d)?|Original App Illustration|GNU Free Documentation|GPL|MIT|Apache|FAL)/i;
-const DISALLOWED_LICENSE_PATTERN = /(NC|ND|All Rights Reserved|Fair Use|Copyrighted)/i;
+import { isApprovedOpenLicense } from '../src/utils/contentLicensing';
 
 function isOpenLicense(license: string | undefined): boolean {
-  if (!license) return false;
-  const trimmed = license.trim();
-  if (!trimmed) return false;
-  if (DISALLOWED_LICENSE_PATTERN.test(trimmed)) return false;
-  return OPEN_LICENSE_PATTERN.test(trimmed);
+  return isApprovedOpenLicense(license);
 }
 
 function collectSpeciesLeaves(root: TreeNode): string[] {

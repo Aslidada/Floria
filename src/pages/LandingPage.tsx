@@ -20,6 +20,7 @@ import {
 } from '../utils/fieldGuide';
 import { getClassPalette } from '../utils/classColors';
 import { SpeciesPortrait } from '../components/SpeciesPortrait';
+import { SketchbookSpotlight } from '../components/SketchbookSpotlight';
 
 interface LandingPageProps {
   speciesList: SpeciesRecord[];
@@ -147,7 +148,7 @@ export function LandingPage({ speciesList, loadState, onRetry }: LandingPageProp
                 className="text-sm font-semibold tracking-wide text-[#15803D] animate-hero-rise"
                 style={{ animationDelay: '0ms' }}
               >
-                A free nature field guide &amp; interactive lab for curious kids
+                Welcome to David&apos;s Wild World · A free wildlife guide &amp; science lab
               </p>
 
               <h1
@@ -166,9 +167,10 @@ export function LandingPage({ speciesList, loadState, onRetry }: LandingPageProp
                 className="text-base sm:text-lg text-[#425A50] leading-relaxed max-w-xl animate-hero-rise"
                 style={{ animationDelay: '140ms' }}
               >
-                Browse {speciesList.length || 355} real animals, climb their seven rungs from Kingdom down to Species,
-                compare surprising cousins on a living tree, and test your skills in the Discovery
-                Lab.
+                Browse {speciesList.length || 355} curated animals—or search open wildlife databases
+                for almost any creature on Earth. Climb their seven-rung ladder, trace common
+                ancestors on a living tree, collect Field Passport stamps, and dive into Discovery
+                Lab mysteries and Sketchbook Comics.
               </p>
 
               <div
@@ -205,18 +207,24 @@ export function LandingPage({ speciesList, loadState, onRetry }: LandingPageProp
               {/* Desktop Stats Row */}
               <div className="hidden lg:grid grid-cols-3 gap-6 pt-6 mt-2 border-t border-[#EBE4D1] max-w-lg">
                 <div>
-                  <p className="font-display text-2xl font-bold text-[#172B24] tabular-nums">7</p>
-                  <p className="text-xs font-medium text-[#526B60] mt-0.5">Rungs on every ladder</p>
+                  <p className="font-display text-2xl font-bold text-[#172B24] tabular-nums">
+                    {speciesList.length > 0 ? speciesList.length : 355}+
+                  </p>
+                  <p className="text-xs font-medium text-[#526B60] mt-0.5">
+                    Curated guide + wild search
+                  </p>
                 </div>
                 <div>
-                  <p className="font-display text-2xl font-bold text-[#172B24] tabular-nums">
-                    {speciesList.length > 0 ? speciesList.length : 355}
+                  <p className="font-display text-2xl font-bold text-[#172B24] tabular-nums">7</p>
+                  <p className="text-xs font-medium text-[#526B60] mt-0.5">
+                    Rungs on every ladder
                   </p>
-                  <p className="text-xs font-medium text-[#526B60] mt-0.5">Real animals &amp; photos</p>
                 </div>
                 <div>
                   <p className="font-display text-2xl font-bold text-[#172B24] tabular-nums">0</p>
-                  <p className="text-xs font-medium text-[#526B60] mt-0.5">Accounts needed</p>
+                  <p className="text-xs font-medium text-[#526B60] mt-0.5">
+                    Logins or emails needed
+                  </p>
                 </div>
               </div>
             </div>
@@ -224,7 +232,7 @@ export function LandingPage({ speciesList, loadState, onRetry }: LandingPageProp
             {/* Right Column: Random Wildlife Spotlight + Floating 7-Rung Ladder Card */}
             <div className="lg:col-span-6 relative">
               {loadState === 'loading' ? (
-                <div className="w-full h-[380px] sm:h-[460px] rounded-[2rem] bg-[#F2EDE0] animate-pulse" />
+                <div className="w-full h-[364px] sm:h-[480px] rounded-[2rem] bg-[#F2EDE0] animate-pulse" />
               ) : loadState === 'error' ? (
                 <div className="w-full rounded-[2rem] bg-white border border-rose-200 p-8 text-center space-y-3">
                   <p className="font-display text-xl font-semibold text-[#172B24]">
@@ -252,6 +260,7 @@ export function LandingPage({ speciesList, loadState, onRetry }: LandingPageProp
                     <SpeciesPortrait
                       species={spotlight}
                       size="lg"
+                      priority
                       className="!h-[340px] sm:!h-[440px] !rounded-none group-hover:scale-[1.03] transition-transform duration-500"
                     />
                     <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/75 via-black/30 to-transparent pointer-events-none" />
@@ -340,15 +349,15 @@ export function LandingPage({ speciesList, loadState, onRetry }: LandingPageProp
                     <BookOpen className="w-5 h-5" aria-hidden="true" />
                   </span>
                   <h3 className="font-display text-xl font-bold text-[#0C4A6E]">
-                    {speciesList.length || 355}-Animal Field Guide
+                    Field Guide &amp; Wild Search
                   </h3>
                   <p className="text-sm text-[#1E5673] leading-relaxed">
-                    Search and filter real wildlife photos by Class and Order, and climb any
-                    animal&apos;s 7-rung ladder.
+                    Filter {speciesList.length || 355} curated animals by Class, Order, or
+                    Favorites—or search open wildlife databases for nearly any species on Earth.
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0369A1] group-hover:translate-x-0.5 transition-transform">
-                  <span>Browse animals</span>
+                  <span>Browse &amp; search</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </span>
               </Link>
@@ -365,8 +374,8 @@ export function LandingPage({ speciesList, loadState, onRetry }: LandingPageProp
                     Interactive Tree of Life
                   </h3>
                   <p className="text-sm text-[#1F5C38] leading-relaxed">
-                    Compare any two animals, compare true-to-scale sizes, and rewind 600 million
-                    years with the Time Machine.
+                    Switch between School Classification and Common Ancestors, compare any two
+                    animals, preview wild discoveries, and rewind 600M years with the Time Machine.
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#15803D] group-hover:translate-x-0.5 transition-transform">
@@ -387,8 +396,8 @@ export function LandingPage({ speciesList, loadState, onRetry }: LandingPageProp
                     Build the Branch Game
                   </h3>
                   <p className="text-sm text-[#854D14] leading-relaxed">
-                    Read real biological clues and place mystery animals onto their true branch of
-                    the family tree.
+                    Read real biological clues, place mystery animals onto their true branch of the
+                    family tree, and unlock Field Passport badges.
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#B45309] group-hover:translate-x-0.5 transition-transform">
@@ -406,11 +415,11 @@ export function LandingPage({ speciesList, loadState, onRetry }: LandingPageProp
                     <FlaskConical className="w-5 h-5" aria-hidden="true" />
                   </span>
                   <h3 className="font-display text-xl font-bold text-[#881337]">
-                    Discovery Lab
+                    Discovery Lab &amp; David&apos;s Comics
                   </h3>
                   <p className="text-sm text-[#9F1D45] leading-relaxed">
-                    Run Mystery Specimen scanners, uncover Evolution Plot-Twists, and steer
-                    evolutionary forks.
+                    Run Mystery Specimen scanners, explore Evolution Plot-Twists, steer evolutionary
+                    forks, and flip through David&apos;s 34 original Sketchbook Comics.
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#BE123C] group-hover:translate-x-0.5 transition-transform">
@@ -737,7 +746,10 @@ export function LandingPage({ speciesList, loadState, onRetry }: LandingPageProp
         </div>
       </section>
 
-      {/* 8. CLOSING CTA */}
+      {/* 8. ACT 3 — FROM DAVID'S SKETCHBOOK (PLAYFUL PAYOFF AFTER SURPRISING COUSINS) */}
+      <SketchbookSpotlight />
+
+      {/* 9. CLOSING CTA */}
       <section className="py-20 sm:py-28 bg-gradient-to-b from-[#FFFDF7] to-[#F6F1DF]">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 text-center space-y-6">
           <h2
@@ -747,8 +759,9 @@ export function LandingPage({ speciesList, loadState, onRetry }: LandingPageProp
             Pick an animal. Climb its ladder.
           </h2>
           <p className="text-base sm:text-lg text-[#425A50] leading-relaxed max-w-xl mx-auto">
-            Free for classrooms and kitchen tables alike. Nobody needs an account—just pick a
-            creature and start exploring.
+            Built for classrooms and kitchen tables alike. Create private local Explorer Profiles,
+            save favorites, collect Field Passport stamps, or look up wild animals—with zero
+            accounts required.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3.5 pt-2">
             <Link
@@ -764,6 +777,13 @@ export function LandingPage({ speciesList, loadState, onRetry }: LandingPageProp
             >
               <GitFork className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
               <span>Open Tree of Life</span>
+            </Link>
+            <Link
+              to="/lab?tab=comics"
+              className="inline-flex items-center justify-center gap-2 px-6 h-13 rounded-2xl bg-white border border-[#DFD7BF] text-[#172B24] font-semibold text-base hover:bg-[#FAF5E4] transition-colors whitespace-nowrap"
+            >
+              <FlaskConical className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
+              <span>Browse Sketchbook</span>
             </Link>
           </div>
         </div>

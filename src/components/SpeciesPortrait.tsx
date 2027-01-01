@@ -10,12 +10,15 @@ interface SpeciesPortraitProps {
   species: SpeciesRecord;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
+  /** Mark above-the-fold hero/lead portraits as high-priority LCP images */
+  priority?: boolean;
 }
 
 export function SpeciesPortrait({
   species,
   size = 'md',
   className = '',
+  priority = false,
 }: SpeciesPortraitProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const palette = getClassPalette(species.class);
@@ -31,6 +34,9 @@ export function SpeciesPortrait({
         ? 'w-full h-48 sm:h-56 rounded-2xl'
         : 'w-full h-24 rounded-xl';
 
+  const intrinsicWidth = size === 'sm' ? 44 : size === 'lg' ? 640 : 320;
+  const intrinsicHeight = size === 'sm' ? 44 : size === 'lg' ? 440 : 192;
+
   const hasCustomUrl = Boolean(species.imageUrl && species.imageUrl.trim().length > 0);
 
   if (hasCustomUrl && !imgFailed) {
@@ -42,9 +48,12 @@ export function SpeciesPortrait({
         <img
           src={species.imageUrl}
           alt={species.name}
+          width={intrinsicWidth}
+          height={intrinsicHeight}
           referrerPolicy="no-referrer"
-          loading="lazy"
-          decoding="async"
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : 'auto'}
+          decoding={priority ? 'sync' : 'async'}
           onError={() => setImgFailed(true)}
           className="w-full h-full object-cover object-center"
         />

@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { X, Compass, MapPin, Sparkles, GitFork, Volume2, Wrench, Clock } from 'lucide-react';
+import { X, Compass, MapPin, Sparkles, GitFork, Volume2, Wrench, Clock, Heart } from 'lucide-react';
 import type { SpeciesRecord } from '../types/species';
+import type { ContentAttribution } from '../utils/contentLicensing';
+import { isWildPreviewSpeciesId } from '../utils/taxonomyReconciliation';
 import { getClassPalette } from '../utils/classColors';
 import { formatLatinName } from '../utils/taxonomy';
 import { getSpeciesEngineeringProfile } from '../utils/scienceEngine';
@@ -9,10 +11,14 @@ import { isSpeechSupported, speakText, stopSpeaking } from '../utils/soundAndSpe
 import { SpeciesPortrait } from './SpeciesPortrait';
 import { DualLineageStrip } from './DualLineageStrip';
 import { AnimalCallPlayer } from './AnimalCallPlayer';
+import { AttributionFooter } from './AttributionFooter';
 
 interface SpeciesModalProps {
   species: SpeciesRecord | null;
   compareFirstAnimal: SpeciesRecord | null;
+  isFavorite?: boolean;
+  onToggleFavorite?: (speciesId: string) => void;
+  wildAttributions?: ContentAttribution[];
   onClose: () => void;
   onStartPath: (species: SpeciesRecord) => void;
   onFinishPath: (species: SpeciesRecord) => void;
@@ -21,6 +27,9 @@ interface SpeciesModalProps {
 export function SpeciesModal({
   species,
   compareFirstAnimal,
+  isFavorite = false,
+  onToggleFavorite,
+  wildAttributions,
   onClose,
   onStartPath,
   onFinishPath,
@@ -48,6 +57,7 @@ export function SpeciesModal({
 
   const palette = getClassPalette(species.class);
   const engineering = getSpeciesEngineeringProfile(species);
+  const isWildPreview = isWildPreviewSpeciesId(species.id);
   const canFinishPath = Boolean(compareFirstAnimal && compareFirstAnimal.id !== species.id);
   const speechAvailable = isSpeechSupported();
 
@@ -131,26 +141,57 @@ export function SpeciesModal({
                 {formatLatinName(species)}
               </p>
             </div>
-            {speechAvailable && (
-              <button
-                type="button"
-                onClick={handleReadAloud}
-                className="inline-flex items-center gap-1.5 px-3.5 h-10 rounded-xl bg-white/95 border border-slate-200 text-slate-800 text-xs font-semibold hover:bg-teal-50 hover:border-teal-300 hover:text-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Volume2 className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
-                <span>Read aloud</span>
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {!isWildPreview && onToggleFavorite && (
+                <button
+                  type="button"
+                  onClick={() => onToggleFavorite(species.id)}
+                  aria-pressed={isFavorite}
+                  data-testid="modal-favorite-btn"
+                  className={`inline-flex items-center gap-1.5 px-3.5 h-10 rounded-xl border text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isFavorite
+                      ? 'bg-rose-50 border-rose-300 text-rose-800 hover:bg-rose-100'
+                      : 'bg-white/95 border-slate-200 text-slate-800 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-800'
+                  }`}
+                >
+                  <Heart
+                    className={`w-4 h-4 shrink-0 ${isFavorite ? 'fill-current text-rose-600' : 'text-rose-600'}`}
+                    aria-hidden="true"
+                  />
+                  <span>{isFavorite ? 'Favorited' : 'Favorite'}</span>
+                </button>
+              )}
+              {speechAvailable && (
+                <button
+                  type="button"
+                  onClick={handleReadAloud}
+                  className="inline-flex items-center gap-1.5 px-3.5 h-10 rounded-xl bg-white/95 border border-slate-200 text-slate-800 text-xs font-semibold hover:bg-teal-50 hover:border-teal-300 hover:text-teal-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Volume2 className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
+                  <span>Read aloud</span>
+                </button>
+              )}
+            </div>
           </div>
+          {isWildPreview && (
+            <p className="mt-2 text-xs font-semibold text-[#15803D]">
+              Wild Database Preview · Temporary session preview (not added to curated catalog or Passport)
+            </p>
+          )}
           <div className="mt-2 flex items-center gap-2 text-sm text-slate-700">
             <MapPin className="w-4 h-4 shrink-0 text-teal-700" aria-hidden="true" />
             <span>
-              <span className="font-medium text-slate-900">Habitat:</span> {species.habitat}
+              <span className="font-medium text-slate-900">
+                {isWildPreview ? 'Reference:' : 'Habitat:'}
+              </span>{' '}
+              {species.habitat}
             </span>
           </div>
-          <div className="mt-2.5">
-            <AnimalCallPlayer speciesId={species.id} speciesName={species.name} compact />
-          </div>
+          {!isWildPreview && (
+            <div className="mt-2.5">
+              <AnimalCallPlayer speciesId={species.id} speciesName={species.name} compact />
+            </div>
+          )}
         </div>
 
         <div className="px-4 sm:px-5 pb-5 space-y-3.5">
@@ -252,6 +293,13 @@ export function SpeciesModal({
             )}
           </section>
 
+          {isWildPreview && wildAttributions && wildAttributions.length > 0 && (
+            <AttributionFooter
+              attributions={wildAttributions}
+              className="rounded-2xl border border-[#E6DFC8]"
+            />
+          )}
+
           {/* Compare path actions */}
           <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -290,13 +338,15 @@ export function SpeciesModal({
             </div>
 
             <div className="flex items-center gap-2">
-              <Link
-                to={`/animals/${species.id}`}
-                onClick={handleClose}
-                className="px-4 py-2.5 min-h-[44px] inline-flex items-center rounded-xl border border-[#CFE0C3] bg-[#F0FDF4] text-[#15803D] text-sm font-semibold hover:bg-[#DCFCE7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors whitespace-nowrap"
-              >
-                Full profile →
-              </Link>
+              {!isWildPreview && (
+                <Link
+                  to={`/animals/${species.id}`}
+                  onClick={handleClose}
+                  className="px-4 py-2.5 min-h-[44px] inline-flex items-center rounded-xl border border-[#CFE0C3] bg-[#F0FDF4] text-[#15803D] text-sm font-semibold hover:bg-[#DCFCE7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors whitespace-nowrap"
+                >
+                  Full profile →
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={handleClose}

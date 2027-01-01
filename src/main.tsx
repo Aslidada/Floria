@@ -5,7 +5,7 @@ import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import './index.css';
 
 createRoot(document.getElementById('root')!).render(
-  <ErrorBoundary sectionName="Taxonomy Explorer">
+  <ErrorBoundary sectionName="David's Wild World">
     <BrowserRouter>
       <App />
     </BrowserRouter>

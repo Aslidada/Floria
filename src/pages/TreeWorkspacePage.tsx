@@ -1,7 +1,8 @@
 import { Suspense, lazy, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertCircle, Compass, Leaf, Puzzle, RefreshCw } from 'lucide-react';
+import { AlertCircle, Compass, GitBranch, Leaf, Puzzle, RefreshCw, X } from 'lucide-react';
 import type { SpeciesRecord } from '../types/species';
+import type { DynamicAnimalRecord } from '../types/wildDiscovery';
 import type {
   AnimationSpeed,
   PathComparisonResult,
@@ -25,6 +26,9 @@ type TreeModeTab = 'explore' | 'build';
 
 export interface TreeWorkspaceProps {
   speciesList: SpeciesRecord[];
+  exploreSpeciesList?: SpeciesRecord[];
+  wildPreview?: { species: SpeciesRecord; animal: DynamicAnimalRecord } | null;
+  onClearWildPreview?: () => void;
   stageCatalog: StageCatalogMap;
   loadState: 'loading' | 'ready' | 'error';
   errorMessage: string;
@@ -254,12 +258,49 @@ export function TreeWorkspacePage(props: TreeWorkspaceProps) {
         </div>
       )}
 
+      {props.wildPreview && activeMode === 'explore' && (
+        <div
+          role="status"
+          data-testid="wild-tree-preview-banner"
+          className="rounded-2xl bg-[#FAF7EE] border border-[#DFD6BC] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs sm:text-sm"
+        >
+          <div className="flex items-center gap-2 text-[#172B24] min-w-0">
+            <GitBranch className="w-4 h-4 text-[#15803D] shrink-0" aria-hidden="true" />
+            <p className="truncate sm:whitespace-normal">
+              <strong className="font-semibold text-[#15803D]">Temporary Tree Preview:</strong>{' '}
+              <span className="font-semibold">{props.wildPreview.animal.commonName}</span>{' '}
+              <span className="italic text-[#526B60]">
+                ({props.wildPreview.animal.scientificName})
+              </span>
+              <span aria-hidden="true" className="mx-1.5 text-[#B8C4BE]">
+                ·
+              </span>
+              <span className="text-[#4B6359]">
+                Not added to curated catalog or Passport
+              </span>
+            </p>
+          </div>
+
+          {props.onClearWildPreview && (
+            <button
+              type="button"
+              data-testid="clear-wild-preview-btn"
+              onClick={props.onClearWildPreview}
+              className="inline-flex items-center gap-1 px-3 h-8 rounded-xl bg-white border border-[#D8CEB2] text-[#172B24] text-xs font-semibold hover:bg-[#F3ECD6] transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]"
+            >
+              <X className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Clear preview</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {props.loadState === 'ready' && props.speciesList.length > 0 && (
         <ErrorBoundary sectionName={activeMode === 'build' ? 'Build the Branch Game' : 'Tree of Life'}>
           {activeMode === 'explore' ? (
             <div id="panel-explore" role="tabpanel" aria-labelledby="tab-explore">
               <ExploreView
-                speciesList={props.speciesList}
+                speciesList={props.exploreSpeciesList ?? props.speciesList}
                 treeRoot={props.exploreTreeRoot}
                 learningMode={props.learningMode}
                 onLearningModeChange={handleSelectLearningMode}

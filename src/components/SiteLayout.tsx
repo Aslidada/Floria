@@ -12,11 +12,15 @@ import {
   GitBranch,
   FlaskConical,
 } from 'lucide-react';
+import type { ExplorerAvatarId } from '../utils/explorerProfiles';
+import { ExplorerAvatarBadge } from './ExplorerAvatarBadge';
 
 interface SiteLayoutProps {
   children: ReactNode;
   passportStampCount?: number;
   passportBadgeCount?: number;
+  activeExplorerAvatar?: ExplorerAvatarId;
+  activeExplorerNickname?: string;
   onOpenPassport?: () => void;
 }
 
@@ -24,6 +28,8 @@ export function SiteLayout({
   children,
   passportStampCount = 0,
   passportBadgeCount = 0,
+  activeExplorerAvatar = 'otter',
+  activeExplorerNickname = 'Curious Otter',
   onOpenPassport,
 }: SiteLayoutProps) {
   const location = useLocation();
@@ -115,7 +121,7 @@ export function SiteLayout({
               <Leaf className="w-4 h-4 sm:w-5 sm:h-5" />
             </span>
             <span className="font-display text-[15px] sm:text-xl font-bold tracking-tight text-[#172B24]">
-              Taxonomy Explorer
+              David&apos;s Wild World
             </span>
           </Link>
 
@@ -187,12 +193,12 @@ export function SiteLayout({
                 type="button"
                 onClick={onOpenPassport}
                 data-testid="open-passport-btn"
-                aria-label={`Open Field Passport (${passportStampCount} animals stamped, ${passportBadgeCount} badges earned)`}
-                className="hidden lg:inline-flex items-center justify-center gap-1.5 px-3.5 h-11 rounded-2xl border border-[#DFD7BF] bg-white text-[#172B24] text-sm font-semibold hover:bg-[#FAF5E4] hover:border-[#C9BFA0] whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] focus-visible:ring-offset-2"
+                aria-label={`Open ${activeExplorerNickname}'s Field Passport (${passportStampCount} animals stamped, ${passportBadgeCount} badges earned)`}
+                className="hidden lg:inline-flex items-center justify-center gap-2 px-3 h-11 rounded-2xl border border-[#DFD7BF] bg-white text-[#172B24] text-sm font-semibold hover:bg-[#FAF5E4] hover:border-[#C9BFA0] whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] focus-visible:ring-offset-2"
               >
-                <Compass className="w-4 h-4 text-[#15803D] shrink-0" aria-hidden="true" />
+                <ExplorerAvatarBadge avatarId={activeExplorerAvatar} size="xs" />
                 <span>Passport</span>
-                <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#ECFDF3] border border-[#BBF7D0] text-[11px] font-bold text-[#14532D] tabular-nums">
+                <span className="text-xs font-bold text-[#14532D] tabular-nums">
                   {passportStampCount}
                 </span>
               </button>
@@ -237,7 +243,7 @@ export function SiteLayout({
             <div>
               <div className="flex items-center justify-between pb-4 border-b border-[#EBE4D1]">
                 <span className="font-display font-bold text-lg text-[#172B24]">
-                  Taxonomy Explorer
+                  David&apos;s Wild World
                 </span>
                 <button
                   type="button"
@@ -317,14 +323,14 @@ export function SiteLayout({
                       setMobileMenuOpen(false);
                       onOpenPassport();
                     }}
-                    className="mt-1 flex items-center justify-between px-3 py-3 rounded-2xl text-base font-semibold text-[#14532D] bg-[#F2FAF6] border border-[#CBE4D4] hover:bg-[#E4F4EC] cursor-pointer"
+                    className="mt-1 flex items-center justify-between gap-2 px-3 py-3 rounded-2xl text-sm font-semibold text-[#14532D] bg-[#F2FAF6] border border-[#CBE4D4] hover:bg-[#E4F4EC] cursor-pointer"
                   >
-                    <span className="inline-flex items-center gap-2">
-                      <Compass className="w-4 h-4 text-[#15803D]" aria-hidden="true" />
-                      <span>Field Passport</span>
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <ExplorerAvatarBadge avatarId={activeExplorerAvatar} size="xs" />
+                      <span className="truncate">{activeExplorerNickname}</span>
                     </span>
-                    <span className="text-xs font-bold tabular-nums">
-                      {passportStampCount} stamps · {passportBadgeCount}/8
+                    <span className="text-xs font-bold tabular-nums shrink-0">
+                      {passportStampCount} stamps
                     </span>
                   </button>
                 )}
@@ -359,10 +365,10 @@ export function SiteLayout({
                 <Leaf className="w-4 h-4" />
               </span>
               <span className="font-display font-bold text-base text-[#172B24]">
-                Taxonomy Explorer
+                David&apos;s Wild World
               </span>
             </Link>
-            <p className="text-sm text-[#4B6359]">Animal family trees · Open-licensed wildlife photography</p>
+            <p className="text-sm text-[#4B6359]">Animal family trees · Open-licensed wildlife discovery</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-[#3B5248]">
@@ -383,7 +389,7 @@ export function SiteLayout({
                 Engineering (dev)
               </Link>
             )}
-            <span className="text-[#6B8076]">© {new Date().getFullYear()} Taxonomy Explorer</span>
+            <span className="text-[#6B8076]">© {new Date().getFullYear()} David&apos;s Wild World</span>
           </div>
         </div>
       </footer>

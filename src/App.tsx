@@ -1,7 +1,9 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, startTransition, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Route, Routes, useNavigate } from 'react-router-dom';
 import { Award, Leaf, X } from 'lucide-react';
 import type { SpeciesRecord } from './types/species';
+import type { DynamicAnimalRecord } from './types/wildDiscovery';
+import { isWildPreviewSpeciesId } from './utils/taxonomyReconciliation';
 import {
   buildTaxonomyTree,
   computePathComparison,
@@ -28,19 +30,33 @@ import { computeTraitHighlight } from './utils/traitExplorer';
 import type { TraitLensId } from './utils/traitExplorer';
 import { computeTimeMachineHighlight } from './utils/scienceEngine';
 import {
-  createEmptyPassportState,
   evaluatePassportProgress,
   getNewlyUnlockedBadges,
-  loadPassportState,
   recordBuildRoundCompleted,
   recordCommonAncestorsUsed,
   recordComparedPair,
   recordDiscoveredSpecies,
   recordExploredEra,
-  savePassportState,
   type PassportBadgeStatus,
   type PassportState,
 } from './utils/passport';
+import {
+  addExplorerProfile,
+  deleteExplorerProfile,
+  getActiveProfile,
+  importProfileFromBackup,
+  loadExplorerProfilesStore,
+  resetActiveProfileProgress,
+  saveExplorerProfilesStore,
+  setActiveProfile,
+  toggleFavoriteSpeciesInStore,
+  updateActiveProfilePassport,
+  updateActiveProfilePreferences,
+  updateProfileIdentity,
+  type ExplorerAvatarId,
+  type ExplorerPreferences,
+  type ExplorerProfilesStore,
+} from './utils/explorerProfiles';
 import { stopSpeaking } from './utils/soundAndSpeech';
 import { getDefaultInitialZoom } from './utils/touchZoom';
 import { SiteLayout } from './components/SiteLayout';
@@ -87,7 +103,7 @@ const DevTools = import.meta.env.DEV
 
 function RouteLoadingFallback() {
   return (
-    <main className="flex-1 py-16 px-4">
+    <main className="flex-1 min-h-[85dvh] py-16 px-4">
       <div className="max-w-lg mx-auto rounded-3xl bg-white border border-[#E6DFC8] p-10 text-center space-y-3">
         <div className="w-11 h-11 rounded-2xl bg-[#ECFDF3] text-[#15803D] mx-auto flex items-center justify-center animate-pulse">
           <Leaf className="w-5 h-5" aria-hidden="true" />
@@ -102,19 +118,22 @@ function RouteLoadingFallback() {
 
 export default function App() {
   const navigate = useNavigate();
-  const [orientation, setOrientation] = useState<TreeOrientation>('horizontal');
-  const [animationSpeed, setAnimationSpeed] = useState<AnimationSpeed>(1);
   const [speciesList, setSpeciesList] = useState<SpeciesRecord[]>([]);
   const [stageCatalog, setStageCatalog] = useState<StageCatalogMap>(DEFAULT_STAGE_CATALOG_MAP);
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorMessage, setErrorMessage] = useState<string>('');
 
-  // Calm audio & narration toggles — muted/off by default
-  const [soundEnabled, setSoundEnabled] = useState(false);
-  const [voiceEnabled, setVoiceEnabled] = useState(false);
+  // Privacy-First Local Explorer Profiles (100% browser localStorage, zero PII, lossless v1 migration)
+  const [profilesStore, setProfilesStore] = useState<ExplorerProfilesStore>(() =>
+    loadExplorerProfilesStore(),
+  );
+  const activeProfile = useMemo(() => getActiveProfile(profilesStore), [profilesStore]);
+  const passportState = activeProfile.passport;
+  const favoriteIds = activeProfile.favoriteSpeciesIds;
+  const { soundEnabled, voiceEnabled, learningMode, orientation, animationSpeed } =
+    activeProfile.preferences;
 
   // Explore mode state
-  const [learningMode, setLearningMode] = useState<TreeLearningMode>('classification');
   const [activeCladeNodeId, setActiveCladeNodeId] = useState<string | null>(null);
   const [exploreExpandedIds, setExploreExpandedIds] = useState<Set<string>>(() =>
     getInitialExpandedIds(),
@@ -134,8 +153,13 @@ export default function App() {
   // Shared modal state (used when tapping leaf species inside Tree / Build / Lab)
   const [activeSpeciesModal, setActiveSpeciesModal] = useState<SpeciesRecord | null>(null);
 
-  // Explorer Field Passport (100% browser localStorage, COPPA-safe)
-  const [passportState, setPassportState] = useState<PassportState>(() => loadPassportState());
+  // Session-only temporary Tree preview for verified external Wild Discoveries
+  // (never mutates curated speciesList, never enters Passport or Build Game)
+  const [wildPreview, setWildPreview] = useState<{
+    species: SpeciesRecord;
+    animal: DynamicAnimalRecord;
+  } | null>(null);
+
   const [passportOpen, setPassportOpen] = useState(false);
   const [badgeToast, setBadgeToast] = useState<PassportBadgeStatus | null>(null);
 
@@ -144,19 +168,49 @@ export default function App() {
     [passportState, speciesList],
   );
 
+  const favoriteSpecies = useMemo(() => {
+    if (favoriteIds.length === 0 || speciesList.length === 0) return [];
+    const byId = new Map(speciesList.map((s) => [s.id, s]));
+    return favoriteIds.map((id) => byId.get(id)).filter((s): s is SpeciesRecord => Boolean(s));
+  }, [favoriteIds, speciesList]);
+
+  const updatePreferences = useCallback((patch: Partial<ExplorerPreferences>) => {
+    setProfilesStore((prev) => {
+      const next = updateActiveProfilePreferences(prev, patch);
+      if (next !== prev) saveExplorerProfilesStore(next);
+      return next;
+    });
+  }, []);
+
+  const handleOrientationChange = useCallback(
+    (nextOrientation: TreeOrientation) => {
+      updatePreferences({ orientation: nextOrientation });
+    },
+    [updatePreferences],
+  );
+
+  const handleAnimationSpeedChange = useCallback(
+    (nextSpeed: AnimationSpeed) => {
+      updatePreferences({ animationSpeed: nextSpeed });
+    },
+    [updatePreferences],
+  );
+
   const updatePassport = useCallback(
     (updater: (prev: PassportState) => PassportState) => {
-      setPassportState((prev) => {
-        const next = updater(prev);
-        if (next === prev) return prev;
-        savePassportState(next);
+      setProfilesStore((prevStore) => {
+        const prevPassport = getActiveProfile(prevStore).passport;
+        const nextStore = updateActiveProfilePassport(prevStore, updater);
+        if (nextStore === prevStore) return prevStore;
+        saveExplorerProfilesStore(nextStore);
+        const nextPassport = getActiveProfile(nextStore).passport;
         if (speciesList.length > 0) {
-          const newlyUnlocked = getNewlyUnlockedBadges(prev, next, speciesList);
+          const newlyUnlocked = getNewlyUnlockedBadges(prevPassport, nextPassport, speciesList);
           if (newlyUnlocked.length > 0) {
             setBadgeToast(newlyUnlocked[0]);
           }
         }
-        return next;
+        return nextStore;
       });
     },
     [speciesList],
@@ -170,27 +224,114 @@ export default function App() {
 
   const handleStampSpecies = useCallback(
     (speciesId: string) => {
-      if (!speciesId) return;
+      if (!speciesId || isWildPreviewSpeciesId(speciesId)) return;
       updatePassport((prev) => recordDiscoveredSpecies(prev, speciesId));
     },
     [updatePassport],
   );
+
+  const handleToggleFavorite = useCallback((speciesId: string) => {
+    if (!speciesId || isWildPreviewSpeciesId(speciesId)) return;
+    setProfilesStore((prev) => {
+      const next = toggleFavoriteSpeciesInStore(prev, speciesId);
+      if (next !== prev) saveExplorerProfilesStore(next);
+      return next;
+    });
+  }, []);
 
   const handleBuildRoundComplete = useCallback(() => {
     updatePassport((prev) => recordBuildRoundCompleted(prev));
   }, [updatePassport]);
 
   const handleResetPassport = useCallback(() => {
-    const empty = createEmptyPassportState();
-    savePassportState(empty);
-    setPassportState(empty);
+    setProfilesStore((prev) => {
+      const next = resetActiveProfileProgress(prev);
+      saveExplorerProfilesStore(next);
+      return next;
+    });
     setBadgeToast(null);
   }, []);
+
+  const handleSelectProfile = useCallback((profileId: string) => {
+    stopSpeaking();
+    setBadgeToast(null);
+    setProfilesStore((prev) => {
+      const next = setActiveProfile(prev, profileId);
+      if (next !== prev) saveExplorerProfilesStore(next);
+      return next;
+    });
+  }, []);
+
+  const handleCreateProfile = useCallback(
+    (options: { avatarId: ExplorerAvatarId; nickname: string }) => {
+      const added = addExplorerProfile(profilesStore, options);
+      if (!added.created) {
+        return { ok: false, error: added.error };
+      }
+      saveExplorerProfilesStore(added.store);
+      setProfilesStore(added.store);
+      stopSpeaking();
+      setBadgeToast(null);
+      return { ok: true };
+    },
+    [profilesStore],
+  );
+
+  const handleUpdateActiveIdentity = useCallback(
+    (updates: { avatarId?: ExplorerAvatarId; nickname?: string }) => {
+      setProfilesStore((prev) => {
+        const activeId = getActiveProfile(prev).id;
+        const next = updateProfileIdentity(prev, activeId, updates);
+        saveExplorerProfilesStore(next);
+        return next;
+      });
+    },
+    [],
+  );
+
+  const handleDeleteProfile = useCallback(
+    (profileId: string) => {
+      const del = deleteExplorerProfile(profilesStore, profileId);
+      if (!del.deleted) {
+        return { ok: false, error: del.error };
+      }
+      saveExplorerProfilesStore(del.store);
+      setProfilesStore(del.store);
+      stopSpeaking();
+      setBadgeToast(null);
+      return { ok: true };
+    },
+    [profilesStore],
+  );
+
+  const handleImportBackup = useCallback(
+    (code: string, mode: 'new-profile' | 'merge-active') => {
+      const imported = importProfileFromBackup(profilesStore, code, mode);
+      if (!imported.ok) {
+        return { ok: false, message: imported.error ?? 'Invalid transfer code.' };
+      }
+      saveExplorerProfilesStore(imported.store);
+      setProfilesStore(imported.store);
+      stopSpeaking();
+      setBadgeToast(null);
+      const name = imported.importedProfile?.nickname ?? 'Explorer';
+      return {
+        ok: true,
+        message:
+          mode === 'merge-active'
+            ? `Merged stamps and favorites into ${name}.`
+            : `Imported ${name} onto this device.`,
+      };
+    },
+    [profilesStore],
+  );
 
   const handleOpenSpeciesModal = useCallback(
     (species: SpeciesRecord) => {
       setActiveSpeciesModal(species);
-      updatePassport((prev) => recordDiscoveredSpecies(prev, species.id));
+      if (!isWildPreviewSpeciesId(species.id)) {
+        updatePassport((prev) => recordDiscoveredSpecies(prev, species.id));
+      }
     },
     [updatePassport],
   );
@@ -239,8 +380,19 @@ export default function App() {
     loadSpecies();
   }, [loadSpecies]);
 
-  const classificationTreeRoot = useMemo(() => buildTaxonomyTree(speciesList), [speciesList]);
-  const evolutionaryTreeRoot = useMemo(() => buildEvolutionaryTree(speciesList), [speciesList]);
+  const exploreSpeciesList = useMemo(
+    () => (wildPreview ? [...speciesList, wildPreview.species] : speciesList),
+    [speciesList, wildPreview],
+  );
+
+  const classificationTreeRoot = useMemo(
+    () => buildTaxonomyTree(exploreSpeciesList),
+    [exploreSpeciesList],
+  );
+  const evolutionaryTreeRoot = useMemo(
+    () => buildEvolutionaryTree(exploreSpeciesList),
+    [exploreSpeciesList],
+  );
 
   // Once species load, expand Animal Kingdom one level deeper so the tree feels alive right away
   useEffect(() => {
@@ -275,20 +427,18 @@ export default function App() {
   );
 
   const compareFirstAnimal = useMemo(
-    () => speciesList.find((s) => s.id === firstAnimalId) ?? null,
-    [speciesList, firstAnimalId],
+    () => exploreSpeciesList.find((s) => s.id === firstAnimalId) ?? null,
+    [exploreSpeciesList, firstAnimalId],
   );
 
   const handleToggleSound = useCallback(() => {
-    setSoundEnabled((prev) => !prev);
-  }, []);
+    updatePreferences({ soundEnabled: !soundEnabled });
+  }, [soundEnabled, updatePreferences]);
 
   const handleToggleVoice = useCallback(() => {
-    setVoiceEnabled((prev) => {
-      if (prev) stopSpeaking();
-      return !prev;
-    });
-  }, []);
+    if (voiceEnabled) stopSpeaking();
+    updatePreferences({ voiceEnabled: !voiceEnabled });
+  }, [voiceEnabled, updatePreferences]);
 
   const getDefaultExpandedForMode = useCallback(
     (mode: TreeLearningMode) =>
@@ -303,42 +453,45 @@ export default function App() {
       stopSpeaking();
       const prevRoot = learningMode === 'evolution' ? evolutionaryTreeRoot : classificationTreeRoot;
       const nextRoot = nextMode === 'evolution' ? evolutionaryTreeRoot : classificationTreeRoot;
-      setLearningMode(nextMode);
-      setActiveCladeNodeId(null);
       if (nextMode === 'evolution') {
         updatePassport((prev) => recordCommonAncestorsUsed(prev));
       }
 
-      if (comparison && firstAnimalId && secondAnimalId) {
-        const nextComp = computePathComparison(nextRoot, firstAnimalId, secondAnimalId);
-        if (nextComp) {
-          setComparison(nextComp);
-          setShowFullComparisonTree(false);
-          setExploreExpandedIds(new Set(nextComp.expandedNodeIds));
-          return;
-        }
-      }
+      startTransition(() => {
+        updatePreferences({ learningMode: nextMode });
+        setActiveCladeNodeId(null);
 
-      if (timeMachineMya > 0) {
-        const nextTm = computeTimeMachineHighlight(nextRoot, timeMachineMya);
-        if (nextTm && nextTm.expandedNodeIds.size > 0) {
-          setExploreExpandedIds(new Set(nextTm.expandedNodeIds));
-          return;
+        if (comparison && firstAnimalId && secondAnimalId) {
+          const nextComp = computePathComparison(nextRoot, firstAnimalId, secondAnimalId);
+          if (nextComp) {
+            setComparison(nextComp);
+            setShowFullComparisonTree(false);
+            setExploreExpandedIds(new Set(nextComp.expandedNodeIds));
+            return;
+          }
         }
-      }
 
-      if (activeTraitLens !== 'all') {
-        const nextTrait = computeTraitHighlight(nextRoot, activeTraitLens);
-        if (nextTrait && nextTrait.expandedNodeIds.size > 0) {
-          setExploreExpandedIds(new Set(nextTrait.expandedNodeIds));
-          return;
+        if (timeMachineMya > 0) {
+          const nextTm = computeTimeMachineHighlight(nextRoot, timeMachineMya);
+          if (nextTm && nextTm.expandedNodeIds.size > 0) {
+            setExploreExpandedIds(new Set(nextTm.expandedNodeIds));
+            return;
+          }
         }
-      }
 
-      // Subway Map behavior: preserve the user's open branches in place while unfolding/tucking ancestor stops
-      setExploreExpandedIds((prev) =>
-        mapExpandedIdsAcrossMode(prevRoot, nextRoot, prev, getDefaultExpandedForMode(nextMode)),
-      );
+        if (activeTraitLens !== 'all') {
+          const nextTrait = computeTraitHighlight(nextRoot, activeTraitLens);
+          if (nextTrait && nextTrait.expandedNodeIds.size > 0) {
+            setExploreExpandedIds(new Set(nextTrait.expandedNodeIds));
+            return;
+          }
+        }
+
+        // Subway Map behavior: preserve the user's open branches in place while unfolding/tucking ancestor stops
+        setExploreExpandedIds((prev) =>
+          mapExpandedIdsAcrossMode(prevRoot, nextRoot, prev, getDefaultExpandedForMode(nextMode)),
+        );
+      });
     },
     [
       learningMode,
@@ -351,41 +504,53 @@ export default function App() {
       activeTraitLens,
       getDefaultExpandedForMode,
       updatePassport,
+      updatePreferences,
     ],
   );
 
-  const handleToggleExploreNode = (nodeId: string) => {
-    setExploreExpandedIds((prev) => getAutoExpandedIdsOnToggle(exploreTreeRoot, prev, nodeId));
-    if (learningMode === 'evolution') {
-      const clicked = findNodeById(evolutionaryTreeRoot, nodeId);
-      if (clicked && clicked.rank === 'clade') {
-        setActiveCladeNodeId(clicked.id);
+  const handleToggleExploreNode = useCallback(
+    (nodeId: string) => {
+      startTransition(() => {
+        setExploreExpandedIds((prev) => getAutoExpandedIdsOnToggle(exploreTreeRoot, prev, nodeId));
+      });
+      if (learningMode === 'evolution') {
+        const clicked = findNodeById(evolutionaryTreeRoot, nodeId);
+        if (clicked && clicked.rank === 'clade') {
+          setActiveCladeNodeId(clicked.id);
+        }
       }
-    }
-  };
+    },
+    [exploreTreeRoot, learningMode, evolutionaryTreeRoot],
+  );
 
-  const handleExpandAllExplore = () => {
-    setExploreExpandedIds(getAllExpandableNodeIds(exploreTreeRoot));
-  };
+  const handleExpandAllExplore = useCallback(() => {
+    startTransition(() => {
+      setExploreExpandedIds(getAllExpandableNodeIds(exploreTreeRoot));
+    });
+  }, [exploreTreeRoot]);
 
-  const handleCollapseAllExplore = () => {
-    setExploreExpandedIds(new Set([ROOT_ID]));
-    setActiveCladeNodeId(null);
-  };
+  const handleCollapseAllExplore = useCallback(() => {
+    startTransition(() => {
+      setExploreExpandedIds(new Set([ROOT_ID]));
+      setActiveCladeNodeId(null);
+    });
+  }, []);
 
-  const handleResetExplore = () => {
+  const handleResetExplore = useCallback(() => {
     stopSpeaking();
-    setExploreExpandedIds(getDefaultExpandedForMode(learningMode));
-    setActiveCladeNodeId(null);
-    setExploreZoom(getDefaultInitialZoom(typeof window !== 'undefined' ? window.innerWidth : 1280));
-    setFirstAnimalId('');
-    setSecondAnimalId('');
-    setComparison(null);
-    setShowFullComparisonTree(false);
-    setActiveTraitLens('all');
-    setTimeMachineMya(0);
-    setTimeMachineOpen(false);
-  };
+    startTransition(() => {
+      setExploreExpandedIds(getDefaultExpandedForMode(learningMode));
+      setActiveCladeNodeId(null);
+      setExploreZoom(getDefaultInitialZoom(typeof window !== 'undefined' ? window.innerWidth : 1280));
+      setFirstAnimalId('');
+      setSecondAnimalId('');
+      setComparison(null);
+      setShowFullComparisonTree(false);
+      setActiveTraitLens('all');
+      setTimeMachineMya(0);
+      setTimeMachineOpen(false);
+    });
+  }, [getDefaultExpandedForMode, learningMode]);
 
   const handleSelectTraitLens = useCallback(
     (lensId: TraitLensId) => {
@@ -449,10 +614,13 @@ export default function App() {
       const result = computePathComparison(targetRoot, idA, idB);
       if (!result) return;
       if (modeOverride && modeOverride !== learningMode) {
-        setLearningMode(modeOverride);
+        updatePreferences({ learningMode: modeOverride });
       }
       updatePassport((prev) => {
-        let next = recordComparedPair(prev, idA, idB);
+        let next =
+          isWildPreviewSpeciesId(idA) || isWildPreviewSpeciesId(idB)
+            ? prev
+            : recordComparedPair(prev, idA, idB);
         if (targetMode === 'evolution') {
           next = recordCommonAncestorsUsed(next);
         }
@@ -465,7 +633,7 @@ export default function App() {
       setShowFullComparisonTree(false);
       setExploreExpandedIds(new Set(result.expandedNodeIds));
     },
-    [learningMode, evolutionaryTreeRoot, classificationTreeRoot, updatePassport],
+    [learningMode, evolutionaryTreeRoot, classificationTreeRoot, updatePassport, updatePreferences],
   );
 
   const handleHighlightPath = () => {
@@ -524,10 +692,12 @@ export default function App() {
       const leafNode = findNodeById(targetRoot, `species:${speciesId}`);
       if (!leafNode) return;
       if (modeOverride && modeOverride !== learningMode) {
-        setLearningMode(modeOverride);
+        updatePreferences({ learningMode: modeOverride });
       }
       updatePassport((prev) => {
-        let next = recordDiscoveredSpecies(prev, speciesId);
+        let next = isWildPreviewSpeciesId(speciesId)
+          ? prev
+          : recordDiscoveredSpecies(prev, speciesId);
         if (targetMode === 'evolution') {
           next = recordCommonAncestorsUsed(next);
         }
@@ -542,8 +712,56 @@ export default function App() {
       setSecondAnimalId('');
       setExploreExpandedIds(new Set(leafNode.pathIds));
     },
-    [learningMode, evolutionaryTreeRoot, classificationTreeRoot, updatePassport],
+    [learningMode, evolutionaryTreeRoot, classificationTreeRoot, updatePassport, updatePreferences],
   );
+
+  const handlePreviewWildAnimal = useCallback(
+    (species: SpeciesRecord, animal: DynamicAnimalRecord) => {
+      stopSpeaking();
+      const previewList = [...speciesList, species];
+      const nextRoot =
+        learningMode === 'evolution'
+          ? buildEvolutionaryTree(previewList)
+          : buildTaxonomyTree(previewList);
+      const leafNode = findNodeById(nextRoot, `species:${species.id}`);
+
+      setWildPreview({ species, animal });
+      setActiveCladeNodeId(null);
+      setActiveTraitLens('all');
+      setTimeMachineMya(0);
+      setTimeMachineOpen(false);
+      setComparison(null);
+      setShowFullComparisonTree(false);
+      setFirstAnimalId(species.id);
+      setSecondAnimalId('');
+      if (leafNode) {
+        setExploreExpandedIds(new Set(leafNode.pathIds));
+      }
+      navigate('/tree');
+    },
+    [speciesList, learningMode, navigate],
+  );
+
+  const handleClearWildPreview = useCallback(() => {
+    stopSpeaking();
+    setWildPreview(null);
+    setActiveSpeciesModal((prev) => (prev && isWildPreviewSpeciesId(prev.id) ? null : prev));
+    if (isWildPreviewSpeciesId(firstAnimalId) || isWildPreviewSpeciesId(secondAnimalId)) {
+      setFirstAnimalId('');
+      setSecondAnimalId('');
+      setComparison(null);
+      setShowFullComparisonTree(false);
+    }
+    const baseRoot =
+      learningMode === 'evolution'
+        ? buildEvolutionaryTree(speciesList)
+        : buildTaxonomyTree(speciesList);
+    setExploreExpandedIds(
+      learningMode === 'evolution'
+        ? getInitialEvolutionExpandedIds(baseRoot)
+        : getDefaultExploreExpandedIds(baseRoot),
+    );
+  }, [firstAnimalId, secondAnimalId, learningMode, speciesList]);
 
   const handleCompareFromLab = useCallback(
     (firstId: string, secondId: string) => {
@@ -584,6 +802,8 @@ export default function App() {
     <SiteLayout
       passportStampCount={passportProgress.discoveredCount}
       passportBadgeCount={passportProgress.unlockedBadgeCount}
+      activeExplorerAvatar={activeProfile.avatarId}
+      activeExplorerNickname={activeProfile.nickname}
       onOpenPassport={() => setPassportOpen(true)}
     >
       <ErrorBoundary>
@@ -608,6 +828,9 @@ export default function App() {
               loadState={loadState}
               errorMessage={errorMessage}
               onRetry={loadSpecies}
+              favoriteIds={favoriteIds}
+              onToggleFavorite={handleToggleFavorite}
+              onPreviewWildAnimal={handlePreviewWildAnimal}
             />
           }
         />
@@ -621,6 +844,8 @@ export default function App() {
               errorMessage={errorMessage}
               onRetry={loadSpecies}
               onStampSpecies={handleStampSpecies}
+              favoriteIds={favoriteIds}
+              onToggleFavorite={handleToggleFavorite}
             />
           }
         />
@@ -630,14 +855,17 @@ export default function App() {
           element={
             <TreeWorkspacePage
               speciesList={speciesList}
+              exploreSpeciesList={exploreSpeciesList}
+              wildPreview={wildPreview}
+              onClearWildPreview={handleClearWildPreview}
               stageCatalog={stageCatalog}
               loadState={loadState}
               errorMessage={errorMessage}
               onRetry={loadSpecies}
               orientation={orientation}
-              onOrientationChange={setOrientation}
+              onOrientationChange={handleOrientationChange}
               animationSpeed={animationSpeed}
-              onAnimationSpeedChange={setAnimationSpeed}
+              onAnimationSpeedChange={handleAnimationSpeedChange}
               soundEnabled={soundEnabled}
               onToggleSound={handleToggleSound}
               voiceEnabled={voiceEnabled}
@@ -778,6 +1006,13 @@ export default function App() {
           <SpeciesModal
             species={activeSpeciesModal}
             compareFirstAnimal={compareFirstAnimal}
+            isFavorite={favoriteIds.includes(activeSpeciesModal.id)}
+            onToggleFavorite={handleToggleFavorite}
+            wildAttributions={
+              wildPreview && wildPreview.species.id === activeSpeciesModal.id
+                ? wildPreview.animal.attributions
+                : undefined
+            }
             onClose={() => setActiveSpeciesModal(null)}
             onStartPath={handleStartPathFromModal}
             onFinishPath={handleFinishPathFromModal}
@@ -791,12 +1026,21 @@ export default function App() {
           <FieldPassportModal
             open={passportOpen}
             progress={passportProgress}
+            profiles={profilesStore.profiles}
+            activeProfile={activeProfile}
+            favoriteSpecies={favoriteSpecies}
             onClose={() => setPassportOpen(false)}
             onOpenSpecies={(species) => {
               setPassportOpen(false);
               handleOpenSpeciesModal(species);
             }}
+            onToggleFavorite={handleToggleFavorite}
+            onSelectProfile={handleSelectProfile}
+            onCreateProfile={handleCreateProfile}
+            onUpdateActiveIdentity={handleUpdateActiveIdentity}
+            onDeleteProfile={handleDeleteProfile}
             onResetPassport={handleResetPassport}
+            onImportBackup={handleImportBackup}
           />
         </Suspense>
       )}

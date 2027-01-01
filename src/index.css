@@ -54,6 +54,15 @@
   background-size: 22px 22px;
 }
 
+.tree-node-contain {
+  contain: layout style;
+}
+
+.tree-leaf-contain {
+  content-visibility: auto;
+  contain-intrinsic-size: 208px 68px;
+}
+
 .comic-halftone-paper {
   background-color: #f8f3e4;
   background-image: radial-gradient(rgba(30, 41, 59, 0.08) 1px, transparent 1px);

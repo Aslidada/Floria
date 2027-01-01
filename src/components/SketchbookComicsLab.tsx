@@ -14,35 +14,19 @@ import {
   Microscope,
   Palette,
   PenTool,
+  Search,
   X,
 } from 'lucide-react';
 import type { SpeciesRecord } from '../types/species';
-import jerseyDevilComicImg from '../assets/images/comic_jersey_devil_v3_1798569618205.jpg';
-import mothManequinComicImg from '../assets/images/comic_moth_manequin_1798570631713.jpg';
-import chupaCobraComicImg from '../assets/images/comic_chupa_cob_ra_1798570631992.jpg';
-import bigtoeComicImg from '../assets/images/comic_bigtoe_1798570633032.jpg';
-import logNessComicImg from '../assets/images/comic_log_ness_monster_1798570634106.jpg';
-import phanThumbComicImg from '../assets/images/comic_phan_thumb_1798570635793.jpg';
-import cracKenComicImg from '../assets/images/comic_crack_en_1798570636380.jpg';
-import tyrannosaurusRocksComicImg from '../assets/images/comic_tyrannosaurus_rocks_v2_1798569735729.jpg';
-import tricerMopsComicImg from '../assets/images/comic_tricer_mops_1798571026626.jpg';
-import diplodCustardComicImg from '../assets/images/comic_diplod_custard_1798571027765.jpg';
-import stagOsaurusComicImg from '../assets/images/comic_stag_osaurus_1798571029580.jpg';
-import pearAsaurolophusComicImg from '../assets/images/comic_pear_asaurolophus_1798571032220.jpg';
-import paKeyCephalosaurusComicImg from '../assets/images/comic_pa_key_cephalosaurus_1798571032283.jpg';
-import ankIsleOsaurusComicImg from '../assets/images/comic_ank_isle_osaurus_1798571031621.jpg';
-import woollyHamockComicImg from '../assets/images/comic_woolly_hamock_1798571210373.jpg';
-import saberToothedMatComicImg from '../assets/images/comic_saber_toothed_mat_1798571211220.jpg';
-import gasTornisComicImg from '../assets/images/comic_gas_tornis_1798571216376.jpg';
-import megGallOdonComicImg from '../assets/images/comic_meg_gall_odon_1798571215625.jpg';
-import liverYatanComicImg from '../assets/images/comic_liver_yatan_1798571215219.jpg';
-import tieTanoBoaComicImg from '../assets/images/comic_tie_tano_boa_1798571218789.jpg';
+import { COMIC_ART_MAP } from '../utils/comicArtMap';
 import {
-  COMIC_SERIES_META,
+  COMIC_BOOKS_META,
   SKETCHBOOK_COMICS,
   canComparePair,
   clampGalleryIndex,
-  filterComicsBySeries,
+  filterComics,
+  getBookCounts,
+  getComicBookById,
   getOriginalTabLabel,
   getSeriesCounts,
   hasColorComic,
@@ -52,33 +36,10 @@ import {
   stepGalleryIndex,
 } from '../utils/sketchbookComics';
 import type {
-  ColorComicArtKey,
-  ComicSeriesId,
+  ComicBookId,
+  ComicChapterFilterId,
   SketchbookComicEntry,
 } from '../utils/sketchbookComics';
-
-const COMIC_ART_MAP: Record<ColorComicArtKey, string> = {
-  'jersey-devil': jerseyDevilComicImg,
-  'moth-manequin': mothManequinComicImg,
-  'chupa-cob-ra': chupaCobraComicImg,
-  bigtoe: bigtoeComicImg,
-  'log-ness-monster': logNessComicImg,
-  'phan-thumb': phanThumbComicImg,
-  'crack-en': cracKenComicImg,
-  'tyrannosaurus-rocks': tyrannosaurusRocksComicImg,
-  'tricer-mops': tricerMopsComicImg,
-  'diplod-custard': diplodCustardComicImg,
-  'stag-osaurus': stagOsaurusComicImg,
-  'pear-asaurolophus': pearAsaurolophusComicImg,
-  'pa-key-cephalosaurus': paKeyCephalosaurusComicImg,
-  'ank-isle-osaurus': ankIsleOsaurusComicImg,
-  'woolly-hamock': woollyHamockComicImg,
-  'saber-toothed-mat': saberToothedMatComicImg,
-  'gas-tornis': gasTornisComicImg,
-  'meg-gall-odon': megGallOdonComicImg,
-  'liver-yatan': liverYatanComicImg,
-  'tie-tano-boa': tieTanoBoaComicImg,
-};
 
 type CardViewMode = 'comic' | 'original';
 type LayoutMode = 'gallery' | 'grid';
@@ -99,7 +60,9 @@ export function SketchbookComicsLab({
   onOpenSpecies,
   onCompareOnTree,
 }: SketchbookComicsLabProps) {
-  const [selectedSeries, setSelectedSeries] = useState<ComicSeriesId>('all');
+  const [selectedBook, setSelectedBook] = useState<ComicBookId>('all');
+  const [selectedChapter, setSelectedChapter] = useState<ComicChapterFilterId>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [layoutMode, setLayoutMode] = useState<LayoutMode>('gallery');
   const [activeIndex, setActiveIndex] = useState(0);
   const [cardViews, setCardViews] = useState<Record<string, CardViewMode>>({});
@@ -111,16 +74,49 @@ export function SketchbookComicsLab({
   const thumbRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const seriesCounts = useMemo(() => getSeriesCounts(SKETCHBOOK_COMICS), []);
+  const bookCounts = useMemo(() => getBookCounts(SKETCHBOOK_COMICS), []);
+  const activeBook = useMemo(() => getComicBookById(selectedBook), [selectedBook]);
+
+  const trimmedQuery = searchQuery.trim();
   const visibleComics = useMemo(
-    () => filterComicsBySeries(SKETCHBOOK_COMICS, selectedSeries),
-    [selectedSeries],
+    () =>
+      filterComics(SKETCHBOOK_COMICS, {
+        bookId: selectedBook,
+        chapterId: selectedChapter,
+        query: trimmedQuery,
+      }),
+    [selectedBook, selectedChapter, trimmedQuery],
   );
+
+  const allBooksSearchCount = useMemo(() => {
+    if (!trimmedQuery || (selectedBook === 'all' && selectedChapter === 'all')) {
+      return visibleComics.length;
+    }
+    return filterComics(SKETCHBOOK_COMICS, {
+      bookId: 'all',
+      chapterId: 'all',
+      query: trimmedQuery,
+    }).length;
+  }, [selectedBook, selectedChapter, trimmedQuery, visibleComics.length]);
 
   const safeIndex = clampGalleryIndex(activeIndex, visibleComics.length);
   const activeComic = visibleComics[safeIndex];
 
-  const handleSelectSeries = (seriesId: ComicSeriesId) => {
-    setSelectedSeries(seriesId);
+  const handleSelectBook = (bookId: ComicBookId) => {
+    setSelectedBook(bookId);
+    setSelectedChapter('all');
+    setActiveIndex(0);
+    setOpenFlapIds({});
+  };
+
+  const handleSelectChapter = (chapterId: ComicChapterFilterId) => {
+    setSelectedChapter(chapterId);
+    setActiveIndex(0);
+    setOpenFlapIds({});
+  };
+
+  const handleSearchChange = (value: string) => {
+    setSearchQuery(value);
     setActiveIndex(0);
     setOpenFlapIds({});
   };
@@ -516,97 +512,319 @@ export function SketchbookComicsLab({
 
   return (
     <div className="space-y-5">
-      {/* Compact Sunday Funnies Sketchbook Toolbar */}
+      {/* Sunday Funnies Illustrated Comic-Book Shelf & Search Toolbar */}
       <section
-        aria-label="Sketchbook Comics controls"
-        className="rounded-3xl bg-[#FAF4E3] border-2 border-[#1E293B] shadow-[4px_4px_0_#1E293B] px-5 py-4 sm:px-6 sm:py-5 space-y-3.5"
+        aria-label="Sketchbook Comics bookshelf and controls"
+        className="rounded-3xl bg-[#FAF4E3] border-2 border-[#1E293B] shadow-[4px_4px_0_#1E293B] px-4 py-4 sm:px-6 sm:py-5 space-y-4"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="space-y-0.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-semibold text-[#9A3412]">
-              <span>Sunday Funnies</span>
-              <span aria-hidden="true">·</span>
-              <span>3 Sketchbook Series · 20 Original Strips</span>
-            </div>
+            <p className="text-xs font-semibold text-[#9A3412]">
+              Sunday Funnies · {COMIC_BOOKS_META.length - 1} Comic Books ·{' '}
+              {SKETCHBOOK_COMICS.length} Original Strips
+            </p>
             <h3 className="font-display text-2xl sm:text-3xl font-bold text-[#172B24] tracking-tight text-balance">
               Sketchbook Comics
             </h3>
           </div>
 
-          {/* Gallery | Grid Layout Toggle */}
-          <div
-            role="group"
-            aria-label="Switch comics layout"
-            className="inline-flex items-center p-1 rounded-xl bg-white border border-[#D8CEB3] gap-1 shrink-0"
-          >
-            <button
-              type="button"
-              aria-pressed={layoutMode === 'gallery'}
-              data-testid="layout-gallery"
-              onClick={() => setLayoutMode('gallery')}
-              className={`inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] ${
-                layoutMode === 'gallery'
-                  ? 'bg-[#172B24] text-white'
-                  : 'text-[#374151] hover:bg-[#F3EFE0] hover:text-[#172B24]'
-              }`}
-            >
-              <GalleryHorizontalEnd className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Gallery</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={layoutMode === 'grid'}
-              data-testid="layout-grid"
-              onClick={() => setLayoutMode('grid')}
-              className={`inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] ${
-                layoutMode === 'grid'
-                  ? 'bg-[#172B24] text-white'
-                  : 'text-[#374151] hover:bg-[#F3EFE0] hover:text-[#172B24]'
-              }`}
-            >
-              <LayoutGrid className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Grid</span>
-            </button>
-          </div>
-        </div>
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+            {/* Quick Search Input */}
+            <div className="relative flex-1 sm:flex-initial sm:w-72 min-w-[200px]">
+              <Search
+                className="w-4 h-4 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                role="searchbox"
+                value={searchQuery}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                placeholder="Search strips, puns, animals…"
+                aria-label="Search sketchbook comics"
+                data-testid="comic-search-input"
+                className="w-full min-h-[42px] pl-9 pr-8 rounded-xl bg-white border border-[#D8CEB3] text-sm text-[#172B24] placeholder:text-[#6B7280] focus:outline-none focus:border-[#172B24] focus:ring-2 focus:ring-[#15803D]/30 transition-colors"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => handleSearchChange('')}
+                  aria-label="Clear comic search"
+                  data-testid="comic-search-clear"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg inline-flex items-center justify-center text-[#6B7280] hover:bg-[#F3EFE0] hover:text-[#172B24] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D]"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
 
-        {/* Series Filter Segmented Buttons */}
-        <div
-          role="group"
-          aria-label="Filter comics by series"
-          className="flex sm:inline-flex items-center gap-1.5 p-1.5 rounded-2xl bg-white border border-[#D8CEB3] overflow-x-auto max-w-full"
-        >
-          {COMIC_SERIES_META.map((series) => {
-            const isActive = selectedSeries === series.id;
-            const count = seriesCounts[series.id];
-            return (
+            {/* Gallery | Grid Layout Toggle */}
+            <div
+              role="group"
+              aria-label="Switch comics layout"
+              className="inline-flex items-center p-1 rounded-xl bg-white border border-[#D8CEB3] gap-1 shrink-0"
+            >
               <button
-                key={series.id}
                 type="button"
-                aria-pressed={isActive}
-                data-testid={`comic-series-${series.id}`}
-                onClick={() => handleSelectSeries(series.id)}
-                className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 min-h-[38px] sm:min-h-[40px] rounded-xl text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] ${
-                  isActive
+                aria-pressed={layoutMode === 'gallery'}
+                data-testid="layout-gallery"
+                onClick={() => setLayoutMode('gallery')}
+                className={`inline-flex items-center gap-1.5 px-3 min-h-[34px] rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] ${
+                  layoutMode === 'gallery'
                     ? 'bg-[#172B24] text-white'
                     : 'text-[#374151] hover:bg-[#F3EFE0] hover:text-[#172B24]'
                 }`}
               >
-                <span>{series.label}</span>
-                <span
-                  className={`tabular-nums text-xs ${
-                    isActive ? 'text-amber-300' : 'text-[#6B7280]'
-                  }`}
-                >
-                  ({count})
-                </span>
+                <GalleryHorizontalEnd className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Gallery</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={layoutMode === 'grid'}
+                data-testid="layout-grid"
+                onClick={() => setLayoutMode('grid')}
+                className={`inline-flex items-center gap-1.5 px-3 min-h-[34px] rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] ${
+                  layoutMode === 'grid'
+                    ? 'bg-[#172B24] text-white'
+                    : 'text-[#374151] hover:bg-[#F3EFE0] hover:text-[#172B24]'
+                }`}
+              >
+                <LayoutGrid className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Grid</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Illustrated Comic-Book Shelf */}
+        <div
+          role="group"
+          aria-label="Choose a comic book from the shelf"
+          className="grid grid-cols-1 md:grid-cols-3 gap-3"
+        >
+          {COMIC_BOOKS_META.map((book) => {
+            const isActive = selectedBook === book.id;
+            const count = bookCounts[book.id];
+            const coverSrc = COMIC_ART_MAP[book.coverArtKey];
+            const secondaryCoverSrc = book.secondaryCoverArtKey
+              ? COMIC_ART_MAP[book.secondaryCoverArtKey]
+              : undefined;
+
+            return (
+              <button
+                key={book.id}
+                type="button"
+                aria-pressed={isActive}
+                data-testid={`comic-book-${book.id}`}
+                onClick={() => handleSelectBook(book.id)}
+                className={`group relative flex items-center gap-3 p-2.5 sm:p-3 rounded-2xl border-2 text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-1 ${
+                  isActive
+                    ? 'bg-[#172B24] text-white border-[#1E293B] shadow-[3px_3px_0_#1E293B]'
+                    : 'bg-[#FFFDF7] text-[#172B24] border-[#1E293B]/20 hover:border-[#1E293B] hover:bg-white'
+                }`}
+              >
+                {/* Mini Hardcover Comic Book Cover */}
+                <div className="relative w-[78px] sm:w-[86px] aspect-[4/3] shrink-0">
+                  {secondaryCoverSrc && (
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-lg border border-[#1E293B]/60 overflow-hidden bg-[#FAF6EC] -rotate-3 -translate-x-0.5 -translate-y-0.5 opacity-90"
+                    >
+                      <img
+                        src={secondaryCoverSrc}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+                  <div className="relative w-full h-full rounded-lg border-2 border-[#1E293B] overflow-hidden bg-[#FAF6EC] flex shadow-xs">
+                    <span
+                      aria-hidden="true"
+                      className="w-1.5 h-full shrink-0 border-r border-[#1E293B]/40"
+                      style={{ backgroundColor: book.spineColor }}
+                    />
+                    <img
+                      src={coverSrc}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
+                    />
+                  </div>
+                </div>
+
+                {/* Book Title, Subtitle & Chapter Summary */}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="font-display text-[15px] sm:text-base font-bold leading-snug truncate">
+                      {book.title}
+                    </span>
+                    <span
+                      className={`tabular-nums text-xs font-bold shrink-0 ${
+                        isActive ? 'text-amber-300' : 'text-[#9A3412]'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </div>
+                  <p
+                    className={`text-xs leading-snug truncate mt-0.5 ${
+                      isActive ? 'text-white/80' : 'text-[#4B6359]'
+                    }`}
+                  >
+                    {book.subtitle}
+                  </p>
+                  <p
+                    className={`text-[11px] font-semibold truncate mt-1 ${
+                      isActive ? 'text-emerald-200/90' : 'text-[#6B7280]'
+                    }`}
+                  >
+                    {book.chapterSummary}
+                  </p>
+                </div>
               </button>
             );
           })}
         </div>
+
+        {/* Chapter Sub-Filter Row (shown when a specific Comic Book is open) */}
+        {activeBook.chapters.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[#E6DCC3]">
+            <span className="text-xs font-bold text-[#7C4A1D] uppercase tracking-wider shrink-0">
+              Chapters
+            </span>
+            <div
+              role="group"
+              aria-label={`Chapters in ${activeBook.title}`}
+              className="flex items-center gap-1.5 p-1 rounded-xl bg-white border border-[#D8CEB3] overflow-x-auto max-w-full"
+            >
+              <button
+                type="button"
+                aria-pressed={selectedChapter === 'all'}
+                data-testid="comic-chapter-all"
+                onClick={() => handleSelectChapter('all')}
+                className={`inline-flex items-center gap-1.5 px-3 min-h-[34px] rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] ${
+                  selectedChapter === 'all'
+                    ? 'bg-[#172B24] text-white'
+                    : 'text-[#374151] hover:bg-[#F3EFE0] hover:text-[#172B24]'
+                }`}
+              >
+                <span>All Chapters</span>
+                <span
+                  className={`tabular-nums ${
+                    selectedChapter === 'all' ? 'text-amber-300' : 'text-[#6B7280]'
+                  }`}
+                >
+                  ({bookCounts[activeBook.id]})
+                </span>
+              </button>
+
+              {activeBook.chapters.map((chapter) => {
+                const isChapterActive = selectedChapter === chapter.seriesId;
+                const chapterCount = seriesCounts[chapter.seriesId];
+                return (
+                  <button
+                    key={chapter.seriesId}
+                    type="button"
+                    aria-pressed={isChapterActive}
+                    data-testid={`comic-chapter-${chapter.seriesId}`}
+                    onClick={() => handleSelectChapter(chapter.seriesId)}
+                    className={`inline-flex items-center gap-1.5 px-3 min-h-[34px] rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] ${
+                      isChapterActive
+                        ? 'bg-[#172B24] text-white'
+                        : 'text-[#374151] hover:bg-[#F3EFE0] hover:text-[#172B24]'
+                    }`}
+                  >
+                    <span>{chapter.label}</span>
+                    <span
+                      className={`tabular-nums ${
+                        isChapterActive ? 'text-amber-300' : 'text-[#6B7280]'
+                      }`}
+                    >
+                      ({chapterCount})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Active Search Feedback Bar */}
+        {trimmedQuery && visibleComics.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E6DCC3] text-xs text-[#374151]">
+            <p data-testid="comic-search-status">
+              Showing <strong className="text-[#172B24] tabular-nums">{visibleComics.length}</strong>{' '}
+              {visibleComics.length === 1 ? 'strip' : 'strips'} matching{' '}
+              <strong className="text-[#172B24]">&ldquo;{trimmedQuery}&rdquo;</strong>
+              {selectedBook !== 'all' ? ` in ${activeBook.title}` : ''}.
+            </p>
+            <div className="flex items-center gap-3">
+              {selectedBook !== 'all' && allBooksSearchCount > visibleComics.length && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedBook('all');
+                    setSelectedChapter('all');
+                    setActiveIndex(0);
+                  }}
+                  className="font-semibold text-[#15803D] hover:underline cursor-pointer"
+                >
+                  See all {allBooksSearchCount} matches across both books
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => handleSearchChange('')}
+                className="font-semibold text-[#9A3412] hover:underline cursor-pointer"
+              >
+                Clear search
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
-      {layoutMode === 'gallery' && activeComic ? (
+      {visibleComics.length === 0 ? (
+        <section
+          data-testid="comic-search-empty"
+          className="rounded-3xl bg-[#FFFDF7] border-2 border-[#1E293B] shadow-[4px_4px_0_#1E293B] px-6 py-10 text-center space-y-3"
+        >
+          <p className="font-display text-xl font-bold text-[#172B24]">
+            No strips matched &ldquo;{trimmedQuery}&rdquo;
+            {selectedBook !== 'all' ? ` in ${activeBook.title}` : ''}
+          </p>
+          <p className="text-sm text-[#4B6359] max-w-md mx-auto">
+            Try searching for a pun, creature, or animal like &ldquo;shark&rdquo;,
+            &ldquo;monkey&rdquo;, &ldquo;coin&rdquo;, &ldquo;tree&rdquo;, or &ldquo;pterosaur&rdquo;.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+            {selectedBook !== 'all' && allBooksSearchCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedBook('all');
+                  setSelectedChapter('all');
+                  setActiveIndex(0);
+                }}
+                className="inline-flex items-center gap-2 px-4 min-h-[42px] rounded-xl bg-[#15803D] text-white text-sm font-semibold hover:bg-[#166534] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D]"
+              >
+                <span>
+                  Show {allBooksSearchCount}{' '}
+                  {allBooksSearchCount === 1 ? 'match' : 'matches'} in All Sketchbooks
+                </span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => handleSearchChange('')}
+              className="inline-flex items-center gap-2 px-4 min-h-[42px] rounded-xl bg-white border-2 border-[#1E293B] text-[#172B24] text-sm font-semibold hover:bg-[#FEF9E7] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D]"
+            >
+              <span>Clear search</span>
+            </button>
+          </div>
+        </section>
+      ) : layoutMode === 'gallery' && activeComic ? (
         <div className="space-y-4">
           {/* Comic Book Gallery Reader Stage: Prev Arrow + Full Strip Card + Next Arrow */}
           <div className="flex items-center gap-3 sm:gap-4">
