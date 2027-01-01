@@ -44,7 +44,7 @@ import {
   getMysteryClueForAnimal,
   TRAIT_LENSES,
 } from './traitExplorer';
-import { pickSpeciesArchetype } from '../components/SpeciesPortrait';
+import { pickSpeciesArchetype } from '../components/SpeciesSvgFallback';
 
 const speciesJsonPath = path.resolve(process.cwd(), 'public/species.json');
 const realSpecies: SpeciesRecord[] = JSON.parse(fs.readFileSync(speciesJsonPath, 'utf-8'));

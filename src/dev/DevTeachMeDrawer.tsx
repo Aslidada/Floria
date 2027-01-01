@@ -134,7 +134,7 @@ export function DevTeachMeDrawer({ speciesCount }: DevTeachMeDrawerProps) {
         data-testid="dev-teach-me-launcher"
         onClick={handleOpenDrawer}
         aria-label="Open Teach Me studio walkthrough"
-        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 min-h-[44px] rounded-xl bg-[#172B24] text-white border border-[#2E4A3F] shadow-lg hover:bg-[#1E3A2F] transition-colors text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-2"
+        className="hidden lg:inline-flex fixed bottom-5 right-5 z-40 items-center gap-2 px-4 min-h-[44px] rounded-xl bg-[#172B24] text-white border border-[#2E4A3F] shadow-lg hover:bg-[#1E3A2F] transition-colors text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] focus-visible:ring-offset-2"
       >
         <GraduationCap className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
         <span>Teach Me</span>

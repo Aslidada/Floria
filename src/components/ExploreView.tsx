@@ -248,21 +248,22 @@ export function ExploreView({
       data-fullscreen={isFullScreen ? 'true' : 'false'}
       className={
         isFullScreen
-          ? 'fixed inset-0 z-[45] bg-white flex flex-col overflow-hidden'
-          : 'rounded-3xl border border-[#E5DEC9] bg-white shadow-xs overflow-hidden'
+          ? 'fixed inset-0 z-[45] h-[100dvh] bg-white flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]'
+          : 'rounded-2xl sm:rounded-3xl border border-[#E5DEC9] bg-white shadow-xs overflow-hidden'
       }
     >
-      {/* Integrated Single-Row Control Bar attached directly to the Tree */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 px-3 sm:px-4 py-2.5 bg-[#FCFBF6] border-b border-[#ECE5D2] shrink-0">
+      {/* Integrated Single-Row Control Bar (horizontally scrollable pill rail on phones, split left/right on desktop) */}
+      <div className="flex items-center md:justify-between gap-1.5 sm:gap-2.5 px-2.5 sm:px-4 py-2 sm:py-2.5 bg-[#FCFBF6] border-b border-[#ECE5D2] overflow-x-auto no-scrollbar shrink-0">
         {/* Single-Tree Subway Map Switch: unfolds/tucks common ancestor milestones right in place */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
             role="switch"
             aria-checked={showCommonAncestors}
+            aria-label="Show common ancestors"
             data-testid="toggle-common-ancestors"
             onClick={handleToggleCommonAncestors}
-            className={`inline-flex items-center gap-2.5 px-3 h-10 rounded-xl border text-xs sm:text-sm font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] focus-visible:ring-offset-1 ${
+            className={`inline-flex items-center gap-2 sm:gap-2.5 px-2.5 sm:px-3 h-9 sm:h-10 rounded-xl border text-xs sm:text-sm font-semibold transition-all shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] focus-visible:ring-offset-1 ${
               showCommonAncestors
                 ? 'bg-[#EEF9F2] border-[#9CD3B2] text-[#14532D] shadow-2xs'
                 : 'bg-white border-[#E2DAC3] text-[#172B24] hover:border-[#BBDAC8] hover:bg-[#FAFDFB]'
@@ -271,13 +272,13 @@ export function ExploreView({
             {/* Tactile switch track + sliding thumb */}
             <span
               aria-hidden="true"
-              className={`relative inline-flex w-9 h-5 rounded-full transition-colors shrink-0 ${
+              className={`relative inline-flex w-8 sm:w-9 h-5 rounded-full transition-colors shrink-0 ${
                 showCommonAncestors ? 'bg-[#15803D]' : 'bg-[#D6D0BE]'
               }`}
             >
               <span
                 className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${
-                  showCommonAncestors ? 'translate-x-4' : 'translate-x-0'
+                  showCommonAncestors ? 'translate-x-3 sm:translate-x-4' : 'translate-x-0'
                 }`}
               />
             </span>
@@ -288,7 +289,8 @@ export function ExploreView({
               }`}
               aria-hidden="true"
             />
-            <span className="whitespace-nowrap">Show common ancestors</span>
+            <span className="whitespace-nowrap sm:hidden">Ancestors</span>
+            <span className="whitespace-nowrap hidden sm:inline">Show common ancestors</span>
           </button>
 
           <span className="hidden lg:inline-flex items-center gap-1.5 text-xs text-[#4B6359]">
@@ -312,13 +314,13 @@ export function ExploreView({
         </div>
 
         {/* Compact Mutually-Exclusive Tool Launchers */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             data-testid="tool-find-btn"
             aria-expanded={activeTool === 'find'}
             onClick={() => handleToggleTool('find')}
-            className={`inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 h-9 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
               activeTool === 'find'
                 ? 'bg-teal-700 border-teal-700 text-white shadow-2xs'
                 : showFocusedSingleAnimalStrip
@@ -335,7 +337,7 @@ export function ExploreView({
             data-testid="tool-compare-btn"
             aria-expanded={activeTool === 'compare'}
             onClick={() => handleToggleTool('compare')}
-            className={`inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 h-9 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
               activeTool === 'compare'
                 ? 'bg-teal-700 border-teal-700 text-white shadow-2xs'
                 : comparison
@@ -344,7 +346,8 @@ export function ExploreView({
             }`}
           >
             <GitFork className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>{comparison ? 'Change pair' : 'Compare 2 animals'}</span>
+            <span className="sm:hidden">{comparison ? 'Pair' : 'Compare'}</span>
+            <span className="hidden sm:inline">{comparison ? 'Change pair' : 'Compare 2 animals'}</span>
           </button>
 
           <button
@@ -352,7 +355,7 @@ export function ExploreView({
             data-testid="tool-traits-btn"
             aria-expanded={activeTool === 'traits'}
             onClick={() => handleToggleTool('traits')}
-            className={`inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 h-9 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
               activeTool === 'traits'
                 ? 'bg-teal-700 border-teal-700 text-white shadow-2xs'
                 : activeTraitMeta && !comparison
@@ -369,7 +372,7 @@ export function ExploreView({
             data-testid="time-machine-toggle"
             aria-expanded={activeTool === 'time'}
             onClick={() => handleToggleTool('time')}
-            className={`inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 h-9 rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
               activeTool === 'time' || timeMachineMya > 0
                 ? 'bg-amber-700 border-amber-700 text-white shadow-2xs'
                 : 'bg-amber-50/80 border-amber-200 text-amber-950 hover:bg-amber-100/80 hover:border-amber-300'

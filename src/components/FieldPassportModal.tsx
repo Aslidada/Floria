@@ -79,7 +79,7 @@ export function FieldPassportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/45 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-slate-900/45 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="field-passport-title"
@@ -88,33 +88,38 @@ export function FieldPassportModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-[#FFFDF7] border border-[#E5DEC9] shadow-2xl animate-branch-in">
+      <div className="relative w-full max-w-2xl max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-[#FFFDF7] border-t sm:border border-[#E5DEC9] shadow-2xl pb-[env(safe-area-inset-bottom)] animate-branch-in">
         {/* Header */}
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-5 sm:px-6 py-4 bg-[#FCFBF6]/95 backdrop-blur-md border-b border-[#EBE4D1]">
-          <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-2xl bg-[#15803D] text-white flex items-center justify-center shrink-0 shadow-xs">
-              <Compass className="w-5 h-5" aria-hidden="true" />
-            </span>
-            <div>
-              <h2
-                id="field-passport-title"
-                className="font-display text-xl sm:text-2xl font-bold text-[#172B24] leading-tight"
-              >
-                Explorer Field Passport
-              </h2>
-              <p className="text-xs text-[#4B6359]">
-                Saved right on this device · No account needed
-              </p>
-            </div>
+        <div className="sticky top-0 z-10 bg-[#FCFBF6]/95 backdrop-blur-md border-b border-[#EBE4D1]">
+          <div className="sm:hidden pt-2.5 flex justify-center" aria-hidden="true">
+            <span className="w-10 h-1 rounded-full bg-[#D6CEB8]" />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close Field Passport"
-            className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-white border border-[#E5DEC9] text-slate-600 hover:bg-slate-50 hover:text-slate-900 cursor-pointer shrink-0"
-          >
-            <X className="w-5 h-5" aria-hidden="true" />
-          </button>
+          <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 sm:py-4">
+            <div className="flex items-center gap-3">
+              <span className="w-10 h-10 rounded-2xl bg-[#15803D] text-white flex items-center justify-center shrink-0 shadow-xs">
+                <Compass className="w-5 h-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h2
+                  id="field-passport-title"
+                  className="font-display text-lg sm:text-2xl font-bold text-[#172B24] leading-tight"
+                >
+                  Explorer Field Passport
+                </h2>
+                <p className="text-xs text-[#4B6359]">
+                  Saved right on this device · No account needed
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Field Passport"
+              className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-white border border-[#E5DEC9] text-slate-600 hover:bg-slate-50 hover:text-slate-900 cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         <div className="p-5 sm:p-6 space-y-6">

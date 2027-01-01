@@ -15,6 +15,15 @@
     background-color: #fffdf7;
     color: #172b24;
     overflow-x: hidden;
+    -webkit-tap-highlight-color: rgba(21, 128, 61, 0.12);
+  }
+
+  button,
+  a,
+  [role="button"],
+  [role="tab"],
+  [role="switch"] {
+    touch-action: manipulation;
   }
 
   h1,
@@ -23,6 +32,15 @@
   .font-display {
     font-family: var(--font-display);
   }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .rank-small-caps {

@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Leaf, Menu, X, ArrowRight, Compass } from 'lucide-react';
+import {
+  Leaf,
+  Menu,
+  X,
+  ArrowRight,
+  Compass,
+  Home,
+  BookOpen,
+  GitBranch,
+  FlaskConical,
+} from 'lucide-react';
 
 interface SiteLayoutProps {
   children: ReactNode;
@@ -60,12 +70,14 @@ export function SiteLayout({
     }
   };
 
+  const isHomeActive = location.pathname === '/';
   const isTreeActive = location.pathname.startsWith('/tree');
   const isLabActive = location.pathname.startsWith('/lab');
   const isAnimalsActive = location.pathname.startsWith('/animals');
+  const isEngineeringActive = import.meta.env.DEV && location.pathname.startsWith('/engineering');
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FFFDF7] text-[#172B24]">
+    <div className="min-h-[100dvh] flex flex-col bg-[#FFFDF7] text-[#172B24]">
       {/* Skip to content link for keyboard users */}
       <a
         href="#main-content"
@@ -90,7 +102,7 @@ export function SiteLayout({
             : 'border-b border-transparent'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 sm:h-[72px] flex items-center justify-between gap-1.5 sm:gap-6 lg:gap-8">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 lg:h-[72px] flex items-center justify-between gap-1.5 sm:gap-6 lg:gap-8">
           {/* Zone 1: Single-line Brand Wordmark */}
           <Link
             to="/"
@@ -153,6 +165,19 @@ export function SiteLayout({
             >
               Discovery lab
             </Link>
+            {import.meta.env.DEV && (
+              <Link
+                to="/engineering"
+                data-testid="nav-engineering-link"
+                className={`transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] rounded-md px-1 py-1 ${
+                  isEngineeringActive
+                    ? 'text-[#15803D] font-semibold underline decoration-[#16A34A] decoration-2 underline-offset-8'
+                    : 'hover:text-[#15803D]'
+                }`}
+              >
+                Engineering
+              </Link>
+            )}
           </nav>
 
           {/* Zone 3: Field Passport + Primary Field Guide Action + Mobile Hamburger */}
@@ -163,11 +188,11 @@ export function SiteLayout({
                 onClick={onOpenPassport}
                 data-testid="open-passport-btn"
                 aria-label={`Open Field Passport (${passportStampCount} animals stamped, ${passportBadgeCount} badges earned)`}
-                className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 h-9 sm:h-11 rounded-xl sm:rounded-2xl border border-[#DFD7BF] bg-white text-[#172B24] text-xs sm:text-sm font-semibold hover:bg-[#FAF5E4] hover:border-[#C9BFA0] whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] focus-visible:ring-offset-2"
+                className="hidden lg:inline-flex items-center justify-center gap-1.5 px-3.5 h-11 rounded-2xl border border-[#DFD7BF] bg-white text-[#172B24] text-sm font-semibold hover:bg-[#FAF5E4] hover:border-[#C9BFA0] whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] focus-visible:ring-offset-2"
               >
                 <Compass className="w-4 h-4 text-[#15803D] shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">Passport</span>
-                <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] sm:min-w-[20px] sm:h-5 px-1 sm:px-1.5 rounded-full bg-[#ECFDF3] border border-[#BBF7D0] text-[10px] sm:text-[11px] font-bold text-[#14532D] tabular-nums">
+                <span>Passport</span>
+                <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#ECFDF3] border border-[#BBF7D0] text-[11px] font-bold text-[#14532D] tabular-nums">
                   {passportStampCount}
                 </span>
               </button>
@@ -175,7 +200,7 @@ export function SiteLayout({
 
             <Link
               to="/animals"
-              className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-5 h-9 sm:h-11 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] focus-visible:ring-offset-2 ${
+              className={`hidden sm:inline-flex items-center justify-center gap-1.5 px-4 lg:px-5 h-10 lg:h-11 rounded-xl lg:rounded-2xl text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] focus-visible:ring-offset-2 ${
                 isAnimalsActive
                   ? 'bg-[#14532D] text-white'
                   : 'bg-[#15803D] text-white hover:bg-[#166534]'
@@ -189,9 +214,9 @@ export function SiteLayout({
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
               aria-expanded={mobileMenuOpen}
-              className="lg:hidden inline-flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl border border-[#E5DEC9] bg-white text-[#172B24] hover:bg-[#F5F1E3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] cursor-pointer shrink-0"
+              className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-xl sm:rounded-2xl border border-[#E5DEC9] bg-white text-[#172B24] hover:bg-[#F5F1E3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] cursor-pointer shrink-0"
             >
-              <Menu className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
+              <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -277,6 +302,14 @@ export function SiteLayout({
                 >
                   Discovery lab
                 </Link>
+                {import.meta.env.DEV && (
+                  <Link
+                    to="/engineering"
+                    className="px-3 py-3 rounded-2xl text-base font-medium text-[#172B24] hover:bg-[#F3EFE0]"
+                  >
+                    Engineering mastery (dev)
+                  </Link>
+                )}
                 {onOpenPassport && (
                   <button
                     type="button"
@@ -314,9 +347,9 @@ export function SiteLayout({
         {children}
       </div>
 
-      {/* Quiet Sunny Storybook Footer */}
-      <footer className="border-t border-[#EBE4D1] bg-[#FAF6EA]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+      {/* Quiet Sunny Storybook Footer (extra bottom clearance on mobile/tablet for thumb tab bar) */}
+      <footer className="border-t border-[#EBE4D1] bg-[#FAF6EA] pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <div className="space-y-1.5">
             <Link to="/" className="inline-flex items-center gap-2.5">
               <span
@@ -345,10 +378,104 @@ export function SiteLayout({
             <Link to="/lab" className="hover:text-[#15803D] transition-colors">
               Discovery lab
             </Link>
+            {import.meta.env.DEV && (
+              <Link to="/engineering" className="hover:text-[#15803D] transition-colors">
+                Engineering (dev)
+              </Link>
+            )}
             <span className="text-[#6B8076]">© {new Date().getFullYear()} Taxonomy Explorer</span>
           </div>
         </div>
       </footer>
+
+      {/* Kid-Friendly Thumb-Zone Bottom Tab Bar (phones & portrait/small tablets < lg; automatically tucked under z-[45] Full Screen) */}
+      <nav
+        aria-label="Quick navigation"
+        data-testid="mobile-bottom-nav"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-[38] bg-[#FFFDF7]/95 backdrop-blur-md border-t border-[#E6DFC8] shadow-[0_-4px_20px_rgba(23,43,36,0.06)] pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="max-w-xl mx-auto px-1.5 h-[62px] grid grid-cols-5 items-center gap-0.5">
+          <Link
+            to="/"
+            aria-current={isHomeActive ? 'page' : undefined}
+            className={`flex flex-col items-center justify-center gap-0.5 h-12 rounded-2xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] ${
+              isHomeActive
+                ? 'text-[#14532D] bg-[#ECFDF3] font-bold'
+                : 'text-[#4B6359] hover:text-[#172B24] font-medium'
+            }`}
+          >
+            <Home className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <span className="text-[11px] leading-none">Home</span>
+          </Link>
+
+          <Link
+            to="/animals"
+            aria-current={isAnimalsActive ? 'page' : undefined}
+            className={`flex flex-col items-center justify-center gap-0.5 h-12 rounded-2xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] ${
+              isAnimalsActive
+                ? 'text-[#14532D] bg-[#ECFDF3] font-bold'
+                : 'text-[#4B6359] hover:text-[#172B24] font-medium'
+            }`}
+          >
+            <BookOpen className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <span className="text-[11px] leading-none">Animals</span>
+          </Link>
+
+          <Link
+            to="/tree"
+            aria-current={isTreeActive ? 'page' : undefined}
+            className={`flex flex-col items-center justify-center gap-0.5 h-12 rounded-2xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] ${
+              isTreeActive
+                ? 'text-[#14532D] bg-[#ECFDF3] font-bold'
+                : 'text-[#4B6359] hover:text-[#172B24] font-medium'
+            }`}
+          >
+            <GitBranch className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <span className="text-[11px] leading-none">Tree</span>
+          </Link>
+
+          <Link
+            to="/lab"
+            aria-current={isLabActive ? 'page' : undefined}
+            className={`flex flex-col items-center justify-center gap-0.5 h-12 rounded-2xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] ${
+              isLabActive
+                ? 'text-[#14532D] bg-[#ECFDF3] font-bold'
+                : 'text-[#4B6359] hover:text-[#172B24] font-medium'
+            }`}
+          >
+            <FlaskConical className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <span className="text-[11px] leading-none">Lab</span>
+          </Link>
+
+          {onOpenPassport ? (
+            <button
+              type="button"
+              onClick={onOpenPassport}
+              data-testid="bottom-nav-passport-btn"
+              aria-label={`Open Field Passport (${passportStampCount} animals stamped, ${passportBadgeCount} badges earned)`}
+              className="relative flex flex-col items-center justify-center gap-0.5 h-12 rounded-2xl text-[#4B6359] hover:text-[#14532D] hover:bg-[#FAF6EA] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]"
+            >
+              <span className="relative inline-flex">
+                <Compass className="w-5 h-5 text-[#15803D] shrink-0" aria-hidden="true" />
+                {passportStampCount > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#15803D] text-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow-2xs">
+                    {passportStampCount > 99 ? '99+' : passportStampCount}
+                  </span>
+                )}
+              </span>
+              <span className="text-[11px] leading-none">Passport</span>
+            </button>
+          ) : (
+            <Link
+              to="/tree?mode=build"
+              className="flex flex-col items-center justify-center gap-0.5 h-12 rounded-2xl text-[#4B6359] hover:text-[#172B24] font-medium transition-colors"
+            >
+              <Compass className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <span className="text-[11px] leading-none">Play</span>
+            </Link>
+          )}
+        </div>
+      </nav>
     </div>
   );
 }

@@ -64,7 +64,7 @@ export function SpeciesModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/45 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 bg-slate-900/45 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="species-modal-title"
@@ -74,14 +74,19 @@ export function SpeciesModal({
         }
       }}
     >
-      <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white shadow-2xl border border-slate-200/80 animate-slot-pop">
+      <div className="relative w-full max-w-2xl max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white shadow-2xl border-t sm:border border-slate-200/80 pb-[env(safe-area-inset-bottom)] animate-slot-pop">
+        {/* Subtle bottom-sheet grab indicator on mobile */}
+        <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-transparent" aria-hidden="true">
+          <span className="w-10 h-1 rounded-full bg-slate-300/90" />
+        </div>
+
         {/* Close button */}
         <button
           ref={closeButtonRef}
           type="button"
           onClick={handleClose}
           aria-label="Close animal card"
-          className="absolute top-4 right-4 z-10 inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/95 text-slate-700 border border-slate-200 shadow-sm hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors cursor-pointer"
+          className="absolute top-3.5 sm:top-4 right-3.5 sm:right-4 z-10 inline-flex items-center justify-center w-11 h-11 rounded-full bg-white/95 text-slate-700 border border-slate-200 shadow-sm hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors cursor-pointer"
         >
           <X className="w-5 h-5" aria-hidden="true" />
         </button>

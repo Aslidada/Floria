@@ -23,6 +23,7 @@ import {
 import type { AnimationSpeed } from '../utils/taxonomy';
 import type { StageCatalogMap } from '../utils/stageCatalog';
 import { getMysteryClueForAnimal } from '../utils/traitExplorer';
+import { getDefaultInitialZoom } from '../utils/touchZoom';
 import {
   isSpeechSupported,
   playBranchSuccessChime,
@@ -75,7 +76,14 @@ export function BuildView({
   const [roundSpecies, setRoundSpecies] = useState<SpeciesRecord[]>([]);
   const [trayOrder, setTrayOrder] = useState<SpeciesRecord[]>([]);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
-  const [zoom, setZoom] = useState(100);
+  const [zoom, setZoom] = useState(() =>
+    getDefaultInitialZoom(typeof window !== 'undefined' ? window.innerWidth : 1280),
+  );
+  const [isTouchDevice, setIsTouchDevice] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(pointer: coarse)').matches
+      : false,
+  );
   const [buildAnimTrigger] = useState(0);
 
   // Maps leaf slot nodeId -> placed SpeciesRecord
@@ -87,6 +95,15 @@ export function BuildView({
   const [whyItFits, setWhyItFits] = useState<WhyItFitsState | null>(null);
   const [gentleHint, setGentleHint] = useState<string | null>(null);
   const [isFullScreen, setIsFullScreen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(pointer: coarse)');
+    const update = () => setIsTouchDevice(mq.matches);
+    update();
+    mq.addEventListener?.('change', update);
+    return () => mq.removeEventListener?.('change', update);
+  }, []);
 
   // Lock background page scroll and allow Escape to return from full screen (only when no modal/popover dialog is open)
   useEffect(() => {
@@ -128,7 +145,7 @@ export function BuildView({
     setWhyItFits(null);
     setGentleHint(null);
     stopSpeaking();
-    setZoom(100);
+    setZoom(getDefaultInitialZoom(typeof window !== 'undefined' ? window.innerWidth : 1280));
     setIsDealing(false);
   }, [allSpecies]);
 
@@ -197,7 +214,7 @@ export function BuildView({
     setWhyItFits(null);
     setGentleHint(null);
     setExpandedIds(new Set(allExpandableIds));
-    setZoom(100);
+    setZoom(getDefaultInitialZoom(typeof window !== 'undefined' ? window.innerWidth : 1280));
   };
 
   const handleAttemptSlotPlace = (
@@ -307,60 +324,68 @@ export function BuildView({
       data-fullscreen={isFullScreen ? 'true' : 'false'}
       className={
         isFullScreen
-          ? 'fixed inset-0 z-[45] bg-[#FCFBF6] flex flex-col overflow-hidden'
-          : 'space-y-4 pb-4'
+          ? 'fixed inset-0 z-[45] h-[100dvh] bg-[#FCFBF6] flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]'
+          : 'space-y-2.5 sm:space-y-4 pb-2 sm:pb-4'
       }
     >
-      {/* Build Controls Bar */}
+      {/* Compact Build Controls Bar (1 clean row on mobile, full description on md+) */}
       <section
         aria-label="Build controls"
         className={
           isFullScreen
-            ? 'bg-[#FCFBF6] border-b border-slate-200 px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0'
-            : 'rounded-2xl bg-white border border-slate-200/90 p-4 shadow-xs flex flex-wrap items-center justify-between gap-3'
+            ? 'bg-[#FCFBF6] border-b border-slate-200 px-2.5 sm:px-4 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0'
+            : 'rounded-2xl bg-white border border-slate-200/90 px-3 py-2 sm:p-4 shadow-xs flex flex-wrap items-center justify-between gap-2 sm:gap-3'
         }
       >
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div
             data-testid="build-progress-badge"
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-teal-50 border border-teal-200/90 text-teal-900 text-sm font-semibold tabular-nums"
+            className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 h-9 sm:h-10 rounded-xl bg-teal-50 border border-teal-200/90 text-teal-900 text-xs sm:text-sm font-semibold tabular-nums whitespace-nowrap shrink-0"
           >
             <CheckCircle2 className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
             <span>
-              {placedCount} of {totalInRound} placed
+              {placedCount}/{totalInRound}
+              <span className="hidden sm:inline"> placed</span>
             </span>
           </div>
-          <p className="text-sm text-slate-600">
-            Drag an animal card onto its matching Family branch, or tap a card and tap an open slot.
+          <p className="hidden md:block text-sm text-slate-600">
+            {isTouchDevice
+              ? 'Tap an animal card below, then tap its matching glowing Family branch.'
+              : 'Drag an animal card onto its matching Family branch, or tap a card and tap an open slot.'}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={isAllExpanded ? handleCollapseAll : handleExpandAll}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 h-11 rounded-xl border border-slate-200 bg-slate-50/80 text-slate-800 text-sm font-medium hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            aria-label={isAllExpanded ? 'Collapse all branches' : 'Expand all branches'}
+            title={isAllExpanded ? 'Collapse all' : 'Expand all'}
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-xl border border-slate-200 bg-slate-50/80 text-slate-800 text-xs sm:text-sm font-medium hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <ChevronsUpDown className="w-4 h-4 text-slate-600" aria-hidden="true" />
-            <span>{isAllExpanded ? 'Collapse all' : 'Expand all'}</span>
+            <ChevronsUpDown className="w-4 h-4 text-slate-600 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">{isAllExpanded ? 'Collapse all' : 'Expand all'}</span>
           </button>
 
           <button
             type="button"
             onClick={handleResetTree}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 h-11 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            aria-label="Reset tree"
+            title="Reset tree"
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 h-10 sm:h-11 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <RotateCcw className="w-4 h-4 text-slate-500" aria-hidden="true" />
-            <span>Reset tree</span>
+            <RotateCcw className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">Reset tree</span>
           </button>
 
           <button
             type="button"
             onClick={dealFreshRound}
-            className="inline-flex items-center justify-center gap-1.5 px-4 h-11 rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 h-10 sm:h-11 rounded-xl bg-teal-700 text-white text-xs sm:text-sm font-semibold hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Shuffle className="w-4 h-4" aria-hidden="true" />
-            <span>New random round</span>
+            <Shuffle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="sm:hidden">New round</span>
+            <span className="hidden sm:inline">New random round</span>
           </button>
         </div>
       </section>
@@ -504,19 +529,21 @@ export function BuildView({
         onAttemptSlotPlace={handleAttemptSlotPlace}
         canvasHint={
           selectedAnimal
-            ? `Selected: ${selectedAnimal.name} — tap an Open branch slot to place it`
-            : 'Drag or tap a card below, then place it on an Open branch slot'
+            ? `Picked ${selectedAnimal.name} — tap an Open branch slot to place it`
+            : isTouchDevice
+              ? 'Tap an animal below, then tap its matching Open branch'
+              : 'Drag or tap a card below, then place it on an Open branch slot'
         }
       />
 
-      {/* Sticky Bottom Animal Card Tray (NO taxonomy shown on cards!) */}
+      {/* Sticky Bottom Animal Card Tray (clears mobile bottom tab bar cleanly) */}
       {remainingTrayCards.length > 0 && (
         <section
           aria-label="Animal cards tray"
           className={
             isFullScreen
               ? 'shrink-0 bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 py-2 sm:px-4 sm:py-2.5 space-y-2'
-              : 'sticky bottom-2 z-20 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/95 shadow-lg px-3 py-2 sm:px-3.5 sm:py-2.5 space-y-2'
+              : 'sticky bottom-[68px] lg:bottom-2 z-20 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/95 shadow-lg px-3 py-2 sm:px-3.5 sm:py-2.5 space-y-1.5 sm:space-y-2'
           }
         >
           {/* Optional Mystery Clue Peek banner (guaranteed taxonomy-free!) */}
@@ -543,7 +570,7 @@ export function BuildView({
                       )
                     }
                     aria-label={`Read clue for ${peekAnimal.name} aloud`}
-                    className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-teal-800 hover:bg-teal-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                    className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-teal-800 hover:bg-teal-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
                   >
                     <Volume2 className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -552,7 +579,7 @@ export function BuildView({
                   type="button"
                   onClick={() => setPeekAnimalId(null)}
                   aria-label="Close mystery clue"
-                  className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-white/80 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-white/80 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -561,32 +588,41 @@ export function BuildView({
           )}
 
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-700">
-              Animals to place ({remainingTrayCards.length})
+            <span className="text-xs font-semibold text-slate-700 shrink-0">
+              Animals ({remainingTrayCards.length})
             </span>
             {selectedAnimal ? (
-              <span className="text-xs font-medium text-teal-800 truncate">
-                Picked: <strong>{selectedAnimal.name}</strong> — tap an Open branch
+              <span className="text-xs font-semibold text-teal-800 truncate">
+                Tap an Open branch for <strong>{selectedAnimal.name}</strong>
               </span>
             ) : (
-              <span className="text-xs text-slate-500 hidden sm:inline">
-                Drag a card, tap to select, or tap the magnifier for a clue
+              <span className="text-xs text-slate-500 truncate">
+                {isTouchDevice ? (
+                  'Tap a card, then tap an open slot'
+                ) : (
+                  <>
+                    <span className="sm:hidden">Tap a card, then tap an open slot</span>
+                    <span className="hidden sm:inline">
+                      Drag or tap a card · Magnifier for clue
+                    </span>
+                  </>
+                )}
               </span>
             )}
           </div>
 
           <div
-            className="flex flex-row gap-2 overflow-x-auto pb-0.5 pt-0.5"
+            className="flex flex-row gap-2 overflow-x-auto no-scrollbar snap-x pb-0.5 pt-0.5"
             data-testid="animal-card-tray"
           >
             {remainingTrayCards.map((animal) => {
               const isSelected = selectedSpeciesId === animal.id;
               const isPeeking = peekAnimalId === animal.id;
               return (
-                <div key={animal.id} className="relative w-[132px] shrink-0">
+                <div key={animal.id} className="relative w-[124px] sm:w-[132px] shrink-0 snap-start">
                   <button
                     type="button"
-                    draggable
+                    draggable={!isTouchDevice}
                     aria-pressed={isSelected}
                     data-testid={`tray-card-${animal.id}`}
                     onClick={() => {
@@ -594,21 +630,24 @@ export function BuildView({
                       setGentleHint(null);
                     }}
                     onDragStart={(e) => {
+                      if (isTouchDevice) return;
                       e.dataTransfer.setData('text/plain', animal.id);
                       e.dataTransfer.effectAllowed = 'move';
                       setSelectedSpeciesId(animal.id);
                     }}
-                    className={`w-full rounded-2xl border p-1.5 sm:p-2 text-left transition-all duration-150 cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 ${
+                    className={`w-full rounded-2xl border p-1.5 sm:p-2 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-1 ${
+                      isTouchDevice ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'
+                    } ${
                       isSelected
                         ? 'border-teal-600 bg-teal-50/90 ring-2 ring-teal-500/35 -translate-y-0.5 shadow-sm'
                         : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
                     }`}
                   >
-                    <SpeciesPortrait species={animal} size="md" className="h-[54px] sm:h-[66px] mb-1.5" />
+                    <SpeciesPortrait species={animal} size="md" className="h-[52px] sm:h-[66px] mb-1.5" />
                     <span className="block text-xs font-semibold text-slate-900 leading-snug truncate">
                       {animal.name}
                     </span>
-                    <span className="block text-[11px] text-slate-600 leading-tight mt-0.5 line-clamp-2">
+                    <span className="block text-[11px] text-slate-600 leading-tight mt-0.5 line-clamp-1 sm:line-clamp-2">
                       {animal.habitat}
                     </span>
                   </button>
@@ -624,7 +663,7 @@ export function BuildView({
                       e.stopPropagation();
                       setPeekAnimalId((prev) => (prev === animal.id ? null : animal.id));
                     }}
-                    className={`absolute top-2.5 right-2.5 z-10 inline-flex items-center justify-center w-7 h-7 rounded-full border shadow-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+                    className={`absolute top-2 right-2 z-10 inline-flex items-center justify-center w-8 h-8 rounded-full border shadow-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
                       isPeeking
                         ? 'bg-teal-700 border-teal-700 text-white'
                         : 'bg-white/95 border-slate-200/90 text-slate-600 hover:bg-teal-50 hover:text-teal-800 hover:border-teal-300'
